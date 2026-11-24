@@ -5,7 +5,7 @@
 
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -28,6 +28,7 @@ import { Button } from '@/components/ui/Button';
 import { Payment } from '@/types/payment';
 import { Sale } from '@/types/sale';
 import { formatCurrency } from '@/lib/formatCurrency';
+import { getFirstPaymentId } from '@/lib/paymentOrder';
 import { PaymentReceiptModal } from './PaymentReceiptModal';
 
 interface ViewPaymentsModalProps {
@@ -56,6 +57,10 @@ export const ViewPaymentsModal: React.FC<ViewPaymentsModalProps> = ({
   const balance = totalAmount - totalPaid;
   const paidPercent = totalAmount > 0 ? Math.round((totalPaid / totalAmount) * 100) : 0;
   const pendingPercent = 100 - paidPercent;
+
+  // El primer pago de la reserva es el único que se etiqueta como ANTICIPO
+  // en el comprobante; los siguientes se etiquetan como PAGO.
+  const firstPaymentId = useMemo(() => getFirstPaymentId(payments), [payments]);
 
   const formatDate = (dateString: string) => {
     if (!dateString) return '—';
@@ -541,6 +546,7 @@ export const ViewPaymentsModal: React.FC<ViewPaymentsModalProps> = ({
         onClose={() => setReceiptPayment(null)}
         payment={receiptPayment}
         sale={sale}
+        isFirstPayment={receiptPayment.id === firstPaymentId}
       />
     )}
     </>

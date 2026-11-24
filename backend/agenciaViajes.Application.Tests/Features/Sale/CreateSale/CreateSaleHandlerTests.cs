@@ -6,6 +6,7 @@ using agenciaViajes.Application.Domain.Shared;
 using agenciaViajes.Application.Features.Sale.Common.Requests;
 using ClientEntity = agenciaViajes.Application.Domain.Entities.Client;
 using PaymentEntity = agenciaViajes.Application.Domain.Entities.Payment;
+using PaymentTypeEnum = agenciaViajes.Application.Domain.Entities.PaymentType;
 using ProviderEntity = agenciaViajes.Application.Domain.Entities.Provider;
 using SaleEntity = agenciaViajes.Application.Domain.Entities.Sale;
 
@@ -105,6 +106,7 @@ namespace agenciaViajes.Application.Tests.Features.Sale.CreateSale
                 Arg.Is<PaymentEntity>(p =>
                     p.SaleId == 77 &&
                     p.Amount == 5000m &&
+                    p.PaymentType == PaymentTypeEnum.Anticipo &&
                     p.Notes == "Anticipo inicial registrado automáticamente al crear la venta" &&
                     p.PaymentDate != default),
                 Arg.Any<CancellationToken>());

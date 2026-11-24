@@ -42,6 +42,18 @@ export const PendingFieldsModal: React.FC<PendingFieldsModalProps> = ({
   showAddProviderAction = false,
   onAddProvider,
 }) => {
+  // Mensaje específico cuando lo único (o lo principal) que falta es el proveedor.
+  const missingProvider =
+    showAddProviderAction ||
+    pendingFields.some((field) => field.key === 'providers' || field.key.startsWith('providers.'));
+  const onlyProviderMissing =
+    missingProvider &&
+    pendingFields.every((field) => field.key === 'providers' || field.key.startsWith('providers.'));
+
+  const providerMessage = onlyProviderMissing
+    ? 'Debes agregar al menos un proveedor a la reserva para poder guardarla.'
+    : 'Falta agregar al menos un proveedor a la reserva.';
+
   return (
     <Dialog
       open={open}
@@ -77,12 +89,14 @@ export const PendingFieldsModal: React.FC<PendingFieldsModalProps> = ({
           </Box>
           <Box>
             <Typography sx={{ fontWeight: 800, fontSize: '1.05rem', color: 'text.primary', lineHeight: 1.3 }}>
-              Campos pendientes
+              {onlyProviderMissing ? 'Falta agregar un proveedor' : 'Campos pendientes'}
             </Typography>
             <Typography sx={{ fontSize: '13px', color: 'text.secondary', mt: 0.25 }}>
-              {pendingFields.length === 1
-                ? 'Falta 1 campo por capturar'
-                : `Faltan ${pendingFields.length} campos por capturar`}
+              {onlyProviderMissing
+                ? 'Agrega al menos un proveedor para guardar la reserva'
+                : pendingFields.length === 1
+                  ? 'Falta 1 campo por capturar'
+                  : `Faltan ${pendingFields.length} campos por capturar`}
             </Typography>
           </Box>
         </Box>
@@ -96,6 +110,22 @@ export const PendingFieldsModal: React.FC<PendingFieldsModalProps> = ({
       </DialogTitle>
 
       <DialogContent sx={{ px: 3, py: 2 }}>
+        {missingProvider && (
+          <Box
+            sx={{
+              mb: 1.5,
+              px: 2,
+              py: 1.25,
+              borderRadius: '8px',
+              border: '1px solid rgba(236, 91, 19, 0.35)',
+              bgcolor: 'rgba(236, 91, 19, 0.06)',
+            }}
+          >
+            <Typography sx={{ fontSize: '0.8125rem', fontWeight: 600, color: '#9A3412' }}>
+              {providerMessage}
+            </Typography>
+          </Box>
+        )}
         <List dense disablePadding>
           {pendingFields.map((field) => (
             <ListItem key={field.key} disableGutters sx={{ py: 1, alignItems: 'flex-start' }}>

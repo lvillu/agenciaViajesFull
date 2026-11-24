@@ -68,6 +68,7 @@ namespace agenciaViajes.Application.Features.Sale.CreateSale
                 var initialPayment = new Domain.Entities.Payment
                 {
                     SaleId = sale.Id,
+                    PaymentType = PaymentType.Anticipo,
                     PaymentDate = DateTime.UtcNow,
                     Amount = request.Request.RequiredDeposit.Value,
                     Notes = "Anticipo inicial registrado automáticamente al crear la venta"

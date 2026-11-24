@@ -20,19 +20,22 @@ import { Sale } from '@/types/sale';
 import { AgencyInfo } from '@/types/agencyInfo';
 import { agencyInfoService } from '@/services/agencyInfoService';
 import { formatCurrency } from '@/lib/formatCurrency';
+import { getPaymentReceiptTypeLabel } from '@/lib/paymentOrder';
 
 interface PaymentReceiptModalProps {
   open: boolean;
   onClose: () => void;
   payment: Payment;
   sale: Sale;
+  /**
+   * Indica si este pago es el primero de la reserva.
+   * Solo el primer pago se etiqueta como ANTICIPO; los siguientes como PAGO.
+   * Si no se envía, se infiere del tipo de pago del backend (1 = Anticipo).
+   */
+  isFirstPayment?: boolean;
 }
 
-const PAYMENT_TYPE_LABEL: Record<number, string> = {
-  1: 'ANTICIPO',
-  2: 'ABONADO',
-  3: 'LIQUIDACIÓN',
-};
+const PAYMENT_TYPE_ANTICIPO = 1;
 
 const IMPORTANT_NOTES = [
   'Pagos no reembolsables.',
@@ -66,6 +69,7 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
   onClose,
   payment,
   sale,
+  isFirstPayment,
 }) => {
   const receiptRef = useRef<HTMLDivElement>(null);
   const [agencyInfo, setAgencyInfo] = useState<AgencyInfo | null>(null);
@@ -106,7 +110,9 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
   const currency = isDollar ? 'USD' : 'MXN';
   const totalPaid = sale.totalPaid ?? 0;
   const balance = sale.remainingBalance ?? sale.totalAmount - totalPaid;
-  const paymentTypeLabel = PAYMENT_TYPE_LABEL[payment.paymentType] ?? 'RECIBO PAGO';
+  // Solo el primer pago de la reserva es "ANTICIPO"; el resto son "PAGO".
+  const isFirst = isFirstPayment ?? payment.paymentType === PAYMENT_TYPE_ANTICIPO;
+  const paymentTypeLabel = getPaymentReceiptTypeLabel(isFirst);
 
   return (
     <Dialog
@@ -385,7 +391,7 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
                 </Typography>
               </Box>
 
-              {/* Pagado */}
+              {/* Pagado — monto del recibo actual, no la sumatoria de la reserva */}
               <Box sx={{ p: 2, borderRight: '1px solid #D8DAEA', bgcolor: 'rgba(91,169,179,0.06)' }}>
                 <Typography
                   sx={{
@@ -398,12 +404,12 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
                     display: 'block',
                   }}
                 >
-                  ANTICIPO PAGADO
+                  MONTO PAGADO
                 </Typography>
                 <Typography
                   sx={{ fontSize: '1.3rem', fontWeight: 600, color: '#3D7A82', lineHeight: '2rem', letterSpacing: '0.01em' }}
                 >
-                  {formatCurrency(totalPaid, currency)}
+                  {formatCurrency(payment.amount, currency)}
                 </Typography>
               </Box>
 
