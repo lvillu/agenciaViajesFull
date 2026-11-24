@@ -23,6 +23,17 @@ describe('getFirstPaymentId', () => {
     expect(id).toBe(5);
   });
 
+  it('prioriza el folio sobre la fecha (anticipo automático en UTC)', () => {
+    // Caso real: el anticipo automático se guarda con UtcNow y su fecha cae al
+    // día siguiente respecto a la fecha capturada en los recibos manuales.
+    const id = getFirstPaymentId([
+      { id: 2, folioNumber: 3, paymentDate: '2026-11-24T01:34:50Z' },
+      { id: 3, folioNumber: 4, paymentDate: '2026-11-23T00:00:00Z' },
+      { id: 4, folioNumber: 5, paymentDate: '2026-11-23T00:00:00Z' },
+    ]);
+    expect(id).toBe(2);
+  });
+
   it('no muta el arreglo original', () => {
     const payments = [
       { id: 2, paymentDate: '2026-06-01' },
