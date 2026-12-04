@@ -122,6 +122,7 @@
       "method": "GET",
       "output_encoding": "no-op",
       "input_headers": [ "Authorization", "Content-Type" ],
+      "input_query_strings": ["includeInactive", "page", "pageSize", "searchTerm"],
       "backend": [
         {
           "url_pattern": "/api/Provider",
@@ -189,6 +190,7 @@
       "method": "GET",
       "output_encoding": "no-op",
       "input_headers": [ "Authorization", "Content-Type" ],
+      "input_query_strings": ["includeInactive", "page", "pageSize", "searchTerm"],
       "backend": [
         {
           "url_pattern": "/api/Client",
@@ -256,6 +258,7 @@
       "method": "GET",
       "output_encoding": "no-op",
       "input_headers": [ "Authorization", "Content-Type" ],
+      "input_query_strings": ["includeInactive", "page", "pageSize", "searchTerm"],
       "backend": [
         {
           "url_pattern": "/api/Sale",
@@ -323,7 +326,7 @@
       "method": "GET",
       "output_encoding": "no-op",
       "input_headers": [ "Authorization", "Content-Type" ],
-      "input_query_strings": ["saleId"],
+      "input_query_strings": ["saleId", "page", "pageSize", "searchTerm"],
       "backend": [
         {
           "url_pattern": "/api/Payment",
@@ -394,6 +397,34 @@
       "backend": [
         {
           "url_pattern": "/api/Dashboard/cards",
+          "host": ["http://api:8080"],
+          "method": "GET"
+        }
+      ]
+    },
+    {
+      "endpoint": "/Dashboard/pending-settlements",
+      "method": "GET",
+      "output_encoding": "no-op",
+      "input_headers": [ "Authorization", "Content-Type" ],
+      "input_query_strings": ["page", "pageSize", "searchTerm"],
+      "backend": [
+        {
+          "url_pattern": "/api/Dashboard/pending-settlements",
+          "host": ["http://api:8080"],
+          "method": "GET"
+        }
+      ]
+    },
+    {
+      "endpoint": "/Dashboard/near-cancellation",
+      "method": "GET",
+      "output_encoding": "no-op",
+      "input_headers": [ "Authorization", "Content-Type" ],
+      "input_query_strings": ["page", "pageSize", "searchTerm"],
+      "backend": [
+        {
+          "url_pattern": "/api/Dashboard/near-cancellation",
           "host": ["http://api:8080"],
           "method": "GET"
         }
