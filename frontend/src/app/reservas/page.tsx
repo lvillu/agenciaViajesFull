@@ -5,35 +5,25 @@
 
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   Container,
   Box,
   Typography,
   Card,
   CardContent,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
   IconButton,
-  Alert,
   Dialog,
   DialogTitle,
   DialogContent,
   DialogContentText,
   DialogActions,
   Chip,
-  TextField,
-  InputAdornment,
   Tooltip,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
-import SearchIcon from '@mui/icons-material/Search';
 import PaymentIcon from '@mui/icons-material/Payment';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import { useRouter } from 'next/navigation';
@@ -48,14 +38,28 @@ import { usePayments } from '@/hooks/usePayments';
 import { Sale, SaleWithTotals } from '@/types/sale';
 import { saleService } from '@/services/saleService';
 import { formatCurrency } from '@/lib/formatCurrency';
+import { DataGrid } from '@/components/ui/DataGrid';
 
 export default function ReservasPage() {
   const router = useRouter();
-  const { sales, loading, error, deleteSale, fetchSales } = useSales();
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [paymentsPage, setPaymentsPage] = useState(1);
+  const [paymentsPageSize, setPaymentsPageSize] = useState(25);
+  const [paymentsSearchTerm, setPaymentsSearchTerm] = useState('');
+  const handleSearchChange = useCallback((value: string) => {
+    setPage(1);
+    setSearchTerm(value);
+  }, []);
 
+  const { sales, totalCount, loading, error, deleteSale, fetchSales } = useSales({
+    page,
+    pageSize,
+    searchTerm,
+  });
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [saleToDelete, setSaleToDelete] = useState<Sale | null>(null);
-  const [searchTerm, setSearchTerm] = useState('');
 
   // Modales de pagos
   const [viewPaymentsModalOpen, setViewPaymentsModalOpen] = useState(false);
@@ -64,30 +68,16 @@ export default function ReservasPage() {
 
   const {
     payments,
+    totalCount: paymentsTotalCount,
     loading: loadingPayments,
     error: errorPayments,
     fetchPayments,
-  } = usePayments(selectedSale?.id || null);
+  } = usePayments(selectedSale?.id || null, paymentsPage, paymentsPageSize, paymentsSearchTerm);
 
   // Calcular totales para todas las ventas
   const salesWithTotals = useMemo(() => {
     return sales.map((sale) => saleService.calculateTotals(sale));
   }, [sales]);
-
-  // Filtrar ventas según el término de búsqueda
-  const filteredSales = useMemo(() => {
-    if (!searchTerm.trim()) return salesWithTotals;
-
-    const term = searchTerm.toLowerCase();
-    return salesWithTotals.filter(
-      (sale) =>
-        sale.reservationNumber?.toLowerCase().includes(term) ||
-        sale.description?.toLowerCase().includes(term) ||
-        sale.clientName?.toLowerCase().includes(term) ||
-        (sale.providerName?.toLowerCase().includes(term) ||
-          sale.providers?.some(p => p.providerName?.toLowerCase().includes(term)))
-    );
-  }, [salesWithTotals, searchTerm]);
 
   // Navegar a crear (forzar URL limpia sin query params)
   const handleCreate = () => {
@@ -119,6 +109,8 @@ export default function ReservasPage() {
 
   // Abrir modal de ver pagos
   const handleViewPayments = async (sale: SaleWithTotals) => {
+    setPaymentsPage(1);
+    setPaymentsSearchTerm('');
     setSelectedSale(sale);
     setViewPaymentsModalOpen(true);
   };
@@ -141,6 +133,7 @@ export default function ReservasPage() {
   };
 
   const handlePaymentAdded = () => {
+    setPaymentsPage(1);
     fetchPayments();
     fetchSales();
   };
@@ -218,39 +211,6 @@ export default function ReservasPage() {
           </Button>
         </Box>
 
-        {/* Buscador */}
-        <Box sx={{ mb: 2 }}>
-          <Card sx={{ borderRadius: 2, border: '1px solid', borderColor: 'divider', boxShadow: 'none' }}>
-            <CardContent sx={{ p: '8px !important' }}>
-              <TextField
-                fullWidth
-                variant="standard"
-                placeholder="Buscar por cliente, proveedor, clave de reserva o descripción..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                slotProps={{
-                  input: {
-                    disableUnderline: true,
-                    startAdornment: (
-                      <InputAdornment position="start">
-                        <SearchIcon sx={{ color: 'text.disabled', ml: 1 }} />
-                      </InputAdornment>
-                    ),
-                    sx: { fontSize: '15px', py: 0.5 },
-                  },
-                }}
-              />
-            </CardContent>
-          </Card>
-        </Box>
-
-        {/* Mensajes */}
-        {error && (
-          <Alert severity="error" sx={{ mb: 3 }}>
-            {error}
-          </Alert>
-        )}
-
         {/* Tabla */}
         <Card
           sx={{
@@ -262,164 +222,87 @@ export default function ReservasPage() {
           }}
         >
           <CardContent sx={{ p: 0 }}>
-            <TableContainer sx={{ overflowX: 'auto' }}>
-              <Table>
-                <TableHead>
-                  <TableRow sx={{ bgcolor: 'rgba(189, 191, 220, 0.15)' }}>
-                    {['Cliente', 'Proveedor', 'Clave de Reserva', 'Fecha Viaje', 'Total', 'Pagado', 'Saldo', 'Ganancia', 'Estado', 'Acciones'].map((h, i) => (
-                      <TableCell
-                        key={h}
-                        sx={{
-                          fontWeight: 700,
-                          fontSize: '11px',
-                          textTransform: 'uppercase',
-                          letterSpacing: '0.07em',
-                          color: 'text.secondary',
-                          py: 1.5,
-                          textAlign: (i >= 4 && i <= 7) ? 'right' : i === 9 ? 'center' : 'left',
-                          borderBottom: '2px solid',
-                          borderColor: 'divider',
-                        }}
-                      >
-                        {h}
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {loading && (
-                    <TableRow>
-                      <TableCell colSpan={10} sx={{ textAlign: 'center', py: 4 }}>
-                        <Typography variant="body2" color="text.secondary">
-                          Cargando reservas...
+            <DataGrid<SaleWithTotals>
+              columns={[
+                { id: 'client', label: 'Cliente', render: (sale) => <Typography variant="body1" sx={{ fontWeight: 500 }}>{sale.clientName || '-'}</Typography> },
+                {
+                  id: 'provider',
+                  label: 'Proveedor',
+                  render: (sale) => {
+                    const providers = sale.providers?.length
+                      ? sale.providers
+                      : sale.providerName
+                        ? [{ providerName: sale.providerName }]
+                        : [];
+                    const fullText = providers.map((provider) => provider.providerName || '').filter(Boolean).join(', ');
+                    const truncated = fullText.length > 15 ? `${fullText.slice(0, 15)}...` : fullText;
+                    if (!fullText) return <Typography variant="body2" color="text.secondary">-</Typography>;
+                    return (
+                      <Tooltip title={fullText.length > 15 ? fullText : ''} arrow>
+                        <Typography variant="body2" color="text.secondary" sx={{ cursor: fullText.length > 15 ? 'default' : 'inherit' }}>
+                          {truncated}
                         </Typography>
-                      </TableCell>
-                    </TableRow>
-                  )}
-                      {!loading && filteredSales.length === 0 && (
-                    <TableRow>
-                      <TableCell colSpan={10} sx={{ textAlign: 'center', py: 4 }}>
-                        <Typography variant="body2" color="text.secondary">
-                          {searchTerm
-                            ? 'No se encontraron reservas que coincidan con la búsqueda'
-                            : 'No hay reservas registradas'}
-                        </Typography>
-                      </TableCell>
-                    </TableRow>
-                  )}
-                  {!loading &&
-                    filteredSales.map((sale) => (
-                      <TableRow 
-                        key={sale.id} 
-                        sx={{ '&:hover': { bgcolor: 'rgba(189, 191, 220, 0.1)' }, transition: 'background-color 0.15s' }}
-                      >
-                        <TableCell>
-                          <Typography variant="body1" sx={{ fontWeight: 500 }}>
-                            {sale.clientName || '-'}
-                          </Typography>
-                        </TableCell>
-                        <TableCell>
-                          {(() => {
-                            const providers = sale.providers?.length
-                              ? sale.providers
-                              : sale.providerName
-                                ? [{ providerName: sale.providerName }]
-                                : [];
-                            const fullText = providers.map(p => p.providerName || '').filter(Boolean).join(', ');
-                            const truncated = fullText.length > 15 ? fullText.slice(0, 15) + '...' : fullText;
-                            if (!fullText) return <Typography variant="body2" color="text.secondary">-</Typography>;
-                            return (
-                              <Tooltip title={fullText.length > 15 ? fullText : ''} arrow>
-                                <Typography variant="body2" color="text.secondary" sx={{ cursor: fullText.length > 15 ? 'default' : 'inherit' }}>
-                                  {truncated}
-                                </Typography>
-                              </Tooltip>
-                            );
-                          })()}
-                        </TableCell>
-                        <TableCell>
-                          <Typography variant="body2" color="text.secondary" noWrap sx={{ maxWidth: 200 }}>
-                            {sale.reservationNumber || '-'}
-                          </Typography>
-                        </TableCell>
-                        <TableCell>
-                          <Typography variant="body2" color="text.secondary">
-                            {formatDate(sale.travelDate)}
-                          </Typography>
-                        </TableCell>
-                        <TableCell align="right">
-                          <Typography sx={{ fontWeight: 'medium' }}>
-                            {formatCurrency(sale.totalAmount, sale.isDollar)}
-                          </Typography>
-                        </TableCell>
-                        <TableCell align="right">
-                          <Typography color="success.main">
-                            {formatCurrency(sale.totalPaid, sale.isDollar)}
-                          </Typography>
-                        </TableCell>
-                        <TableCell align="right">
-                          <Typography
-                            color={sale.balance > 0 ? 'error.main' : 'success.main'}
-                            sx={{ fontWeight: 'medium' }}
-                          >
-                            {formatCurrency(sale.balance, sale.isDollar)}
-                          </Typography>
-                        </TableCell>
-                        <TableCell align="right">
-                          {sale.profitAmount != null && sale.profitAmount > 0 ? (
-                            <Typography sx={{ color: '#16a34a', fontWeight: 700 }}>
-                              {formatCurrency(sale.profitAmount, sale.isDollar)}
-                            </Typography>
-                          ) : sale.profitPercentage != null ? (
-                            <Typography sx={{ fontSize: '0.75rem', color: '#64748b' }}>
-                              {sale.profitPercentage}%
-                            </Typography>
-                          ) : (
-                            <Typography sx={{ color: '#cbd5e1' }}>—</Typography>
-                          )}
-                        </TableCell>
-                        <TableCell>{getStatusChip(sale)}</TableCell>
-                        <TableCell sx={{ textAlign: 'center' }}>
-                          <Box sx={{ display: 'flex', gap: 0.5, justifyContent: 'center' }}>
-                            <IconButton
-                              size="small"
-                              onClick={() => handleViewPayments(sale)}
-                              title="Ver Pagos"
-                              sx={{ color: 'text.secondary', borderRadius: 1.5, '&:hover': { color: 'primary.main', bgcolor: 'primary.light' } }}
-                            >
-                              <VisibilityIcon fontSize="small" />
-                            </IconButton>
-                            <IconButton
-                              size="small"
-                              onClick={() => handleAddPayment(sale)}
-                              title="Agregar Pago"
-                              sx={{ color: 'text.secondary', borderRadius: 1.5, '&:hover': { color: 'success.main', bgcolor: '#dcfce7' } }}
-                            >
-                              <PaymentIcon fontSize="small" />
-                            </IconButton>
-                            <IconButton
-                              size="small"
-                              onClick={() => handleEdit(sale)}
-                              title="Editar"
-                              sx={{ color: 'text.secondary', borderRadius: 1.5, '&:hover': { color: 'text.primary', bgcolor: 'rgba(189, 191, 220, 0.15)' } }}
-                            >
-                              <EditIcon fontSize="small" />
-                            </IconButton>
-                            <IconButton
-                              size="small"
-                              onClick={() => handleOpenDelete(sale)}
-                              title="Eliminar"
-                              sx={{ color: 'text.secondary', borderRadius: 1.5, '&:hover': { color: 'error.main', bgcolor: '#fee2e2' } }}
-                            >
-                              <DeleteIcon fontSize="small" />
-                            </IconButton>
-                          </Box>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                </TableBody>
-              </Table>
-            </TableContainer>
+                      </Tooltip>
+                    );
+                  },
+                },
+                { id: 'reservationNumber', label: 'Clave de Reserva', render: (sale) => <Typography variant="body2" color="text.secondary" noWrap sx={{ maxWidth: 200 }}>{sale.reservationNumber || '-'}</Typography> },
+                { id: 'travelDate', label: 'Fecha Viaje', render: (sale) => <Typography variant="body2" color="text.secondary">{formatDate(sale.travelDate)}</Typography> },
+                { id: 'totalAmount', label: 'Total', align: 'right', render: (sale) => <Typography sx={{ fontWeight: 'medium' }}>{formatCurrency(sale.totalAmount, sale.isDollar)}</Typography> },
+                { id: 'totalPaid', label: 'Pagado', align: 'right', render: (sale) => <Typography color="success.main">{formatCurrency(sale.totalPaid, sale.isDollar)}</Typography> },
+                { id: 'balance', label: 'Saldo', align: 'right', render: (sale) => <Typography color={sale.balance > 0 ? 'error.main' : 'success.main'} sx={{ fontWeight: 'medium' }}>{formatCurrency(sale.balance, sale.isDollar)}</Typography> },
+                {
+                  id: 'profit',
+                  label: 'Ganancia',
+                  align: 'right',
+                  render: (sale) => sale.profitAmount != null && sale.profitAmount > 0
+                    ? <Typography sx={{ color: '#16a34a', fontWeight: 700 }}>{formatCurrency(sale.profitAmount, sale.isDollar)}</Typography>
+                    : sale.profitPercentage != null
+                      ? <Typography sx={{ fontSize: '0.75rem', color: '#64748b' }}>{sale.profitPercentage}%</Typography>
+                      : <Typography sx={{ color: '#cbd5e1' }}>—</Typography>,
+                },
+                { id: 'status', label: 'Estado', render: getStatusChip },
+                {
+                  id: 'actions',
+                  label: 'Acciones',
+                  align: 'center',
+                  render: (sale) => (
+                    <Box sx={{ display: 'flex', gap: 0.5, justifyContent: 'center' }}>
+                      <IconButton size="small" onClick={() => handleViewPayments(sale)} title="Ver Pagos">
+                        <VisibilityIcon fontSize="small" />
+                      </IconButton>
+                      <IconButton size="small" onClick={() => handleAddPayment(sale)} title="Agregar Pago">
+                        <PaymentIcon fontSize="small" />
+                      </IconButton>
+                      <IconButton size="small" onClick={() => handleEdit(sale)} title="Editar">
+                        <EditIcon fontSize="small" />
+                      </IconButton>
+                      <IconButton size="small" onClick={() => handleOpenDelete(sale)} title="Eliminar">
+                        <DeleteIcon fontSize="small" />
+                      </IconButton>
+                    </Box>
+                  ),
+                },
+              ]}
+              rows={salesWithTotals}
+              getRowId={(sale) => sale.id}
+              page={page}
+              pageSize={pageSize}
+              totalCount={totalCount}
+              onPageChange={setPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setPage(1);
+              }}
+              loading={loading}
+              error={error}
+              emptyMessage={searchTerm ? 'No se encontraron reservas que coincidan con la búsqueda' : 'No hay reservas registradas'}
+              loadingMessage="Cargando reservas..."
+              minWidth={1100}
+              searchTerm={searchTerm}
+              onSearchChange={handleSearchChange}
+              searchPlaceholder="Buscar por cliente, proveedor, clave de reserva o descripción..."
+            />
           </CardContent>
         </Card>
 
@@ -464,6 +347,19 @@ export default function ReservasPage() {
             payments={payments}
             loading={loadingPayments}
             error={errorPayments}
+            totalCount={paymentsTotalCount}
+            page={paymentsPage}
+            pageSize={paymentsPageSize}
+            onPageChange={setPaymentsPage}
+            onPageSizeChange={(size) => {
+              setPaymentsPageSize(size);
+              setPaymentsPage(1);
+            }}
+            searchTerm={paymentsSearchTerm}
+            onSearchChange={(value) => {
+              setPaymentsSearchTerm(value);
+              setPaymentsPage(1);
+            }}
             isDollar={selectedSale.isDollar}
             totalAmount={selectedSale.totalAmount}
             sale={selectedSale}

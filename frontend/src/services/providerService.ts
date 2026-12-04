@@ -4,7 +4,7 @@
  */
 
 import { apiClient } from './apiClient';
-import { ApiResponse } from '@/types/api';
+import { ApiResponse, PageRequest, PagedResponse } from '@/types/api';
 import { Provider, CreateProviderRequest, UpdateProviderRequest } from '@/types/provider';
 import { PROVIDER_ENDPOINTS } from '@/lib/constants';
 
@@ -12,11 +12,11 @@ export const providerService = {
   /**
    * Obtiene la lista de todos los proveedores
    */
-  async getAll(includeInactive: boolean = false): Promise<Provider[]> {
-    const response = await apiClient.get<ApiResponse<Provider[]>>(
+  async getAll(request: PageRequest & { includeInactive?: boolean } = {}): Promise<PagedResponse<Provider>> {
+    const response = await apiClient.get<ApiResponse<PagedResponse<Provider>>>(
       PROVIDER_ENDPOINTS.LIST,
       {
-        params: { includeInactive },
+        params: { ...request, includeInactive: request.includeInactive ?? false },
       }
     );
 

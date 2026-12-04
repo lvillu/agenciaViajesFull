@@ -4,15 +4,8 @@ import React, { useMemo, useState } from 'react';
 import {
   Box,
   Typography,
-  TableContainer,
-  Table,
-  TableHead,
-  TableBody,
-  TableRow,
-  TableCell,
   IconButton,
   FormHelperText,
-  MenuItem,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
@@ -20,6 +13,10 @@ import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { SaleProviderItem } from '@/types/sale';
 import { Provider } from '@/types/provider';
+import { PagedAutocomplete } from '@/components/shared/PagedAutocomplete';
+import { providerService } from '@/services/providerService';
+import { PageRequest } from '@/types/api';
+import { DataGrid } from '@/components/ui/DataGrid';
 
 interface SaleProvidersFieldProps {
   value: SaleProviderItem[];
@@ -43,6 +40,9 @@ function toEmittable(item: SaleProviderItem): SaleProviderItem {
   return { providerId: item.providerId, reservationNumber: item.reservationNumber ?? '' };
 }
 
+const fetchProviderPage = (request: PageRequest) => providerService.getAll(request);
+const fetchProviderById = (id: number) => providerService.getById(id);
+
 export function SaleProvidersField({
   value,
   onChange,
@@ -53,9 +53,12 @@ export function SaleProvidersField({
   readOnly = false,
   onRequestNewProvider,
 }: SaleProvidersFieldProps) {
-  const [draftProviderId, setDraftProviderId] = useState<number | ''>('');
+  const [draftProviderId, setDraftProviderId] = useState<number>(0);
+  const [draftProvider, setDraftProvider] = useState<Provider | null>(null);
   const [draftKey, setDraftKey] = useState<string>('');
   const [localError, setLocalError] = useState<string | null>(null);
+  const [gridPage, setGridPage] = useState(1);
+  const [gridPageSize, setGridPageSize] = useState(10);
 
   const providerById = useMemo(() => {
     const map = new Map<number, Provider>();
@@ -80,7 +83,7 @@ export function SaleProvidersField({
     validEntries.length === 1 ? '1 proveedor asociado' : `${validEntries.length} proveedores asociados`;
 
   const handleAdd = () => {
-    if (draftProviderId === '' || draftProviderId === 0) {
+    if (draftProviderId === 0) {
       setLocalError('Selecciona un proveedor');
       return;
     }
@@ -88,7 +91,7 @@ export function SaleProvidersField({
       setLocalError('Ya agregado');
       return;
     }
-    const found = providerById.get(draftProviderId) ?? null;
+    const found = draftProvider ?? providerById.get(draftProviderId) ?? null;
     const newItem: SaleProviderItem = {
       providerId: draftProviderId,
       reservationNumber: draftKey.trim(),
@@ -97,7 +100,9 @@ export function SaleProvidersField({
     const next = [...kept, newItem];
     onChange(next);
     if (onProviderSelect) onProviderSelect(found, next.length - 1);
-    setDraftProviderId('');
+    setGridPage(Math.ceil(next.length / gridPageSize));
+    setDraftProviderId(0);
+    setDraftProvider(null);
     setDraftKey('');
     setLocalError(null);
   };
@@ -113,9 +118,9 @@ export function SaleProvidersField({
     onChange(remaining.map(toEmittable));
   };
 
-  const handleDraftProviderChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    const raw = e.target.value;
-    setDraftProviderId(raw === '' ? '' : Number(raw));
+  const handleDraftProviderChange = (provider: Provider | null) => {
+    setDraftProvider(provider);
+    setDraftProviderId(provider?.id ?? 0);
     if (localError) setLocalError(null);
   };
 
@@ -173,136 +178,87 @@ export function SaleProvidersField({
           bgcolor: '#FFFFFF',
         }}
       >
-        <TableContainer sx={{ overflowX: 'auto' }}>
-          <Table sx={{ minWidth: 480 }} size="small">
-            <TableHead>
-              <TableRow sx={{ bgcolor: '#F8FAFC' }}>
-                <TableCell
-                  sx={{
-                    fontSize: '11px',
-                    fontWeight: 700,
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.5px',
-                    color: '#8B8DA8',
-                    borderBottom: '1px solid #E5E7EB',
-                    py: 1.25,
-                  }}
-                >
-                  Proveedor
-                </TableCell>
-                <TableCell
-                  sx={{
-                    fontSize: '11px',
-                    fontWeight: 700,
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.5px',
-                    color: '#8B8DA8',
-                    borderBottom: '1px solid #E5E7EB',
-                    py: 1.25,
-                  }}
-                >
-                  Clave / Localizador
-                </TableCell>
-                <TableCell
-                  sx={{ width: 48, borderBottom: '1px solid #E5E7EB', py: 1.25 }}
-                  align="center"
-                >
+        <DataGrid
+          columns={[
+            {
+              id: 'provider',
+              label: 'Proveedor',
+              render: ({ item }) => {
+                const provider = providerById.get(item.providerId) ?? null;
+                const displayName = provider?.name ?? item.providerName ?? '—';
+                const subParts: string[] = [];
+                const acronym = provider?.acronym ?? item.providerAcronym;
+                if (acronym) subParts.push(acronym);
+                if (provider?.providerContactName) subParts.push(provider.providerContactName);
+                return (
+                  <Box>
+                    <Typography sx={{ fontSize: '0.875rem', fontWeight: 700, color: '#525252', lineHeight: 1.3 }}>
+                      {displayName}
+                    </Typography>
+                    <Typography sx={{ fontSize: '0.75rem', color: '#8B8DA8', lineHeight: 1.4 }}>
+                      {subParts.length ? subParts.join(' · ') : '—'}
+                    </Typography>
+                  </Box>
+                );
+              },
+            },
+            {
+              id: 'reservationNumber',
+              label: 'Clave / Localizador',
+              render: ({ item }) => {
+                const key = (item.reservationNumber ?? '').trim();
+                return key ? (
                   <Box
                     component="span"
                     sx={{
-                      position: 'absolute',
-                      width: 1,
-                      height: 1,
-                      overflow: 'hidden',
-                      clip: 'rect(0 0 0 0)',
+                      display: 'inline-block',
+                      px: 1,
+                      py: 0.5,
+                      borderRadius: '6px',
+                      bgcolor: '#F1F5F9',
+                      color: '#525252',
+                      fontFamily: '"JetBrains Mono", ui-monospace, SFMono-Regular, monospace',
+                      fontSize: '12px',
+                      fontWeight: 500,
+                      whiteSpace: 'nowrap',
                     }}
                   >
-                    Acciones
+                    {key}
                   </Box>
-                </TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {validEntries.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={3} align="center" sx={{ py: 3, borderBottom: 'none' }}>
-                    <Typography sx={{ fontSize: '0.8125rem', color: '#8B8DA8' }}>
-                      Sin proveedores — agrega el primero abajo
-                    </Typography>
-                  </TableCell>
-                </TableRow>
-              ) : (
-                validEntries.map(
-                  (
-                    { item, originalIndex }: { item: SaleProviderItem; originalIndex: number },
-                  ) => {
-                  const provider = providerById.get(item.providerId) ?? null;
-                  const displayName = provider?.name ?? item.providerName ?? '—';
-                  const subParts: string[] = [];
-                  const acronym = provider?.acronym ?? item.providerAcronym;
-                  if (acronym) subParts.push(acronym);
-                  if (provider?.providerContactName) subParts.push(provider.providerContactName);
-                  const subText = subParts.length > 0 ? subParts.join(' · ') : '—';
-                  const key = (item.reservationNumber ?? '').trim();
-                  const confirmed = key.length > 0;
-                  return (
-                    <TableRow
-                      key={`${item.providerId}-${originalIndex}`}
-                      sx={{ '&:last-child td': { borderBottom: 'none' } }}
-                    >
-                      <TableCell sx={{ borderBottom: '1px solid #F1F5F9', py: 1.5 }}>
-                        <Typography sx={{ fontSize: '0.875rem', fontWeight: 700, color: '#525252', lineHeight: 1.3 }}>
-                          {displayName}
-                        </Typography>
-                        <Typography sx={{ fontSize: '0.75rem', color: '#8B8DA8', lineHeight: 1.4 }}>
-                          {subText}
-                        </Typography>
-                      </TableCell>
-                      <TableCell sx={{ borderBottom: '1px solid #F1F5F9', py: 1.5 }}>
-                        {confirmed ? (
-                          <Box
-                            component="span"
-                            sx={{
-                              display: 'inline-block',
-                              px: 1,
-                              py: 0.5,
-                              borderRadius: '6px',
-                              bgcolor: '#F1F5F9',
-                              color: '#525252',
-                              fontFamily: '"JetBrains Mono", ui-monospace, SFMono-Regular, monospace',
-                              fontSize: '12px',
-                              fontWeight: 500,
-                              whiteSpace: 'nowrap',
-                            }}
-                          >
-                            {key}
-                          </Box>
-                        ) : (
-                          <Typography sx={{ fontSize: '0.875rem', color: '#8B8DA8' }}>—</Typography>
-                        )}
-                      </TableCell>
-                      <TableCell align="center" sx={{ borderBottom: '1px solid #F1F5F9', py: 1.5 }}>
-                        <IconButton
-                          size="small"
-                          title={readOnly ? 'Los proveedores no se pueden modificar' : 'Eliminar'}
-                          onClick={() => handleRemove(originalIndex)}
-                          disabled={readOnly || (validEntries.length <= 1 && value.length <= 1)}
-                          sx={{
-                            color: '#8B8DA8',
-                            borderRadius: 1.5,
-                            '&:hover': { color: '#dc2626', bgcolor: '#FEE2E2' },
-                          }}
-                        >
-                          <DeleteIcon fontSize="small" />
-                        </IconButton>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })
-              )}
-            </TableBody>
-          </Table>
-        </TableContainer>
+                ) : '—';
+              },
+            },
+            {
+              id: 'actions',
+              label: 'Acciones',
+              align: 'center',
+              render: ({ originalIndex }) => (
+                <IconButton
+                  size="small"
+                  title={readOnly ? 'Los proveedores no se pueden modificar' : 'Eliminar'}
+                  onClick={() => handleRemove(originalIndex)}
+                  disabled={readOnly || (validEntries.length <= 1 && value.length <= 1)}
+                  sx={{ color: '#8B8DA8', borderRadius: 1.5, '&:hover': { color: '#dc2626', bgcolor: '#FEE2E2' } }}
+                >
+                  <DeleteIcon fontSize="small" />
+                </IconButton>
+              ),
+            },
+          ]}
+          rows={validEntries}
+          getRowId={({ item, originalIndex }) => `${item.providerId}-${originalIndex}`}
+          page={gridPage}
+          pageSize={gridPageSize}
+          totalCount={validEntries.length}
+          onPageChange={setGridPage}
+          onPageSizeChange={(size) => {
+            setGridPageSize(size);
+            setGridPage(1);
+          }}
+          loading={false}
+          emptyMessage="Sin proveedores — agrega el primero abajo"
+          minWidth={480}
+        />
 
         {/* ── Fila de alta (oculta en modo solo lectura) ── */}
         {!readOnly && (
@@ -317,28 +273,18 @@ export function SaleProvidersField({
             alignItems: 'flex-end',
           }}
         >
-          <Input
+          <PagedAutocomplete
             label="Proveedor"
-            select
-            value={draftProviderId}
+            valueId={draftProviderId}
+            fetchPage={fetchProviderPage}
+            fetchById={fetchProviderById}
+            getOptionLabel={(provider) => `${provider.name} — ${provider.acronym}`}
+            getOptionDisabled={(provider) => addedIds.has(provider.id)}
             onChange={handleDraftProviderChange}
             error={!!localError || !!itemError}
             helperText={localError ?? itemError ?? undefined}
-            InputLabelProps={{ shrink: true }}
-          >
-            <MenuItem value="" disabled>
-              Seleccionar Proveedor...
-            </MenuItem>
-            {providers.map((p) => {
-              const already = addedIds.has(p.id);
-              return (
-                <MenuItem key={p.id} value={p.id} disabled={already}>
-                  {p.name} — {p.acronym}
-                  {already ? ' (agregado)' : ''}
-                </MenuItem>
-              );
-            })}
-          </Input>
+            disabled={readOnly}
+          />
 
           <Input
             label="Clave / Localizador"
@@ -362,43 +308,7 @@ export function SaleProvidersField({
         )}
       </Box>
 
-      {providers.length === 0 && !readOnly && (
-        <Box
-          sx={{
-            mt: 1.5,
-            p: 2,
-            borderRadius: '10px',
-            border: '1px dashed #EC5B13',
-            bgcolor: 'rgba(236, 91, 19, 0.05)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 1.5,
-          }}
-        >
-          <Box sx={{ flex: 1 }}>
-            <Typography sx={{ fontSize: '0.875rem', fontWeight: 700, color: '#525252' }}>
-              No hay proveedores registrados
-            </Typography>
-            <Typography sx={{ fontSize: '0.8125rem', color: '#8B8DA8' }}>
-              Agrega el primero para poder crear la reserva.
-            </Typography>
-          </Box>
-          {onRequestNewProvider && (
-            <Button
-              variant="contained"
-              color="primary"
-              startIcon={<AddIcon />}
-              onClick={onRequestNewProvider}
-              type="button"
-              sx={{ whiteSpace: 'nowrap' }}
-            >
-              Nuevo proveedor
-            </Button>
-          )}
-        </Box>
-      )}
-
-      {providers.length > 0 && !readOnly && onRequestNewProvider && (
+      {!readOnly && onRequestNewProvider && (
         <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 1 }}>
           <Button variant="text" onClick={onRequestNewProvider} type="button" sx={{ color: '#5BA9B3', fontWeight: 600 }}>
             + Nuevo proveedor rápido

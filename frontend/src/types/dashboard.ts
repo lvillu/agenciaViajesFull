@@ -20,9 +20,7 @@ export interface DashboardSaleItem {
 export interface DashboardCardsResponse {
   estimatedProfitCurrentMonth: number;
   pendingSettlementCount: number;
-  pendingSettlementSales: DashboardSaleItem[];
   nearCancellationCount: number;
-  nearCancellationSales: DashboardSaleItem[];
 }
 
 export interface ChartDataset {

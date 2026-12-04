@@ -26,10 +26,22 @@ const buildClient = (id: number) => ({
   active: true,
 });
 
+const buildPage = (
+  items: ReturnType<typeof buildClient>[],
+  page = 1,
+  pageSize = 25,
+  totalCount = items.length
+) => ({
+  items,
+  page,
+  pageSize,
+  totalCount,
+});
+
 describe('useClients', () => {
   beforeEach(() => {
     Object.values(mocked).forEach((fn) => fn.mockReset());
-    mocked.getAll.mockResolvedValue([buildClient(1), buildClient(2)]);
+    mocked.getAll.mockResolvedValue(buildPage([buildClient(1), buildClient(2)]));
   });
 
   it('carga clientes al montar', async () => {
@@ -39,18 +51,31 @@ describe('useClients', () => {
 
     expect(result.current.clients).toHaveLength(2);
     expect(result.current.error).toBeNull();
-    expect(mocked.getAll).toHaveBeenCalledWith(false);
+    expect(mocked.getAll).toHaveBeenCalledWith({
+      page: 1,
+      pageSize: 25,
+      searchTerm: '',
+      includeInactive: false,
+    });
   });
 
-  it('fetchClients con includeInactive lo propaga al servicio', async () => {
-    const { result } = renderHook(() => useClients());
+  it('propaga paginación y búsqueda al servicio', async () => {
+    const { result, rerender } = renderHook(
+      ({ page, searchTerm }) => useClients({ page, pageSize: 50, searchTerm }),
+      { initialProps: { page: 1, searchTerm: '' } }
+    );
     await waitFor(() => expect(result.current.loading).toBe(false));
 
-    await act(async () => {
-      await result.current.fetchClients(true);
-    });
+    mocked.getAll.mockResolvedValue(buildPage([], 2, 50, 5));
+    rerender({ page: 2, searchTerm: 'maria' });
+    await waitFor(() => expect(mocked.getAll).toHaveBeenLastCalledWith({
+      page: 2,
+      pageSize: 50,
+      searchTerm: 'maria',
+      includeInactive: false,
+    }));
 
-    expect(mocked.getAll).toHaveBeenLastCalledWith(true);
+    await waitFor(() => expect(result.current.page).toBe(2));
   });
 
   it('getClientById retorna el cliente', async () => {
@@ -74,6 +99,7 @@ describe('useClients', () => {
 
     const nuevo = buildClient(3);
     mocked.create.mockResolvedValue(nuevo);
+    mocked.getAll.mockResolvedValue(buildPage([buildClient(1), buildClient(2), nuevo]));
 
     await act(async () => {
       await result.current.createClient({ name: 'Cliente 3' } as never);
@@ -89,6 +115,7 @@ describe('useClients', () => {
 
     const actualizado = { ...buildClient(1), name: 'Modificado' };
     mocked.update.mockResolvedValue(actualizado);
+    mocked.getAll.mockResolvedValue(buildPage([actualizado, buildClient(2)]));
 
     await act(async () => {
       await result.current.updateClient(1, { ...buildClient(1), name: 'Modificado' });
@@ -102,6 +129,7 @@ describe('useClients', () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
 
     mocked.delete.mockResolvedValue(undefined);
+    mocked.getAll.mockResolvedValue(buildPage([buildClient(2)]));
 
     let ok = false;
     await act(async () => {

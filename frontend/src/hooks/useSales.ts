@@ -8,9 +8,26 @@
 import { useState, useEffect, useCallback } from 'react';
 import { saleService } from '@/services/saleService';
 import { Sale, SaleWithTotals } from '@/types/sale';
+import { DEFAULT_PAGE_SIZE, PageRequest, PagedResponse } from '@/types/api';
 
-export const useSales = (includeInactive: boolean = false) => {
-  const [sales, setSales] = useState<Sale[]>([]);
+interface UseSalesOptions extends PageRequest {
+  includeInactive?: boolean;
+}
+
+const emptyPage = (page: number, pageSize: number): PagedResponse<Sale> => ({
+  items: [],
+  page,
+  pageSize,
+  totalCount: 0,
+});
+
+export const useSales = ({
+  page = 1,
+  pageSize = DEFAULT_PAGE_SIZE,
+  searchTerm = '',
+  includeInactive = false,
+}: UseSalesOptions = {}) => {
+  const [result, setResult] = useState<PagedResponse<Sale>>(() => emptyPage(page, pageSize));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -18,22 +35,21 @@ export const useSales = (includeInactive: boolean = false) => {
     setLoading(true);
     setError(null);
     try {
-      const data = await saleService.getAll(includeInactive);
-      setSales(data);
-    } catch (err: any) {
-      setError(err.message || 'Error al cargar ventas');
+      setResult(await saleService.getAll({ page, pageSize, searchTerm, includeInactive }));
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Error al cargar ventas');
     } finally {
       setLoading(false);
     }
-  }, [includeInactive]);
+  }, [includeInactive, page, pageSize, searchTerm]);
 
   const deleteSale = async (id: number): Promise<boolean> => {
     try {
       await saleService.delete(id);
-      setSales((prev) => prev.filter((sale) => sale.id !== id));
+      await fetchSales();
       return true;
-    } catch (err: any) {
-      setError(err.message || 'Error al eliminar venta');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Error al eliminar venta');
       return false;
     }
   };
@@ -45,7 +61,10 @@ export const useSales = (includeInactive: boolean = false) => {
   }, [fetchSales]);
 
   return {
-    sales,
+    sales: result.items,
+    totalCount: result.totalCount,
+    page: result.page,
+    pageSize: result.pageSize,
     loading,
     error,
     fetchSales,

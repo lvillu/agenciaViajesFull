@@ -8,106 +8,109 @@
 import { useState, useEffect, useCallback } from 'react';
 import { providerService } from '@/services/providerService';
 import { Provider, CreateProviderRequest, UpdateProviderRequest } from '@/types/provider';
+import { DEFAULT_PAGE_SIZE, PageRequest, PagedResponse } from '@/types/api';
 
-export const useProviders = () => {
-  const [providers, setProviders] = useState<Provider[]>([]);
+interface UseProvidersOptions extends PageRequest {
+  includeInactive?: boolean;
+  enabled?: boolean;
+}
+
+const emptyPage = (page: number, pageSize: number): PagedResponse<Provider> => ({
+  items: [],
+  page,
+  pageSize,
+  totalCount: 0,
+});
+
+export const useProviders = ({
+  page = 1,
+  pageSize = DEFAULT_PAGE_SIZE,
+  searchTerm = '',
+  includeInactive = false,
+  enabled = true,
+}: UseProvidersOptions = {}) => {
+  const [result, setResult] = useState<PagedResponse<Provider>>(() => emptyPage(page, pageSize));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  /**
-   * Obtiene la lista de proveedores
-   */
-  const fetchProviders = useCallback(async (includeInactive: boolean = false) => {
+  const fetchProviders = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const data = await providerService.getAll(includeInactive);
-      setProviders(data);
-    } catch (err: any) {
-      setError(err.message || 'Error al cargar proveedores');
+      setResult(await providerService.getAll({ page, pageSize, searchTerm, includeInactive }));
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Error al cargar proveedores');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [includeInactive, page, pageSize, searchTerm]);
 
-  /**
-   * Obtiene un proveedor por ID
-   */
   const getProviderById = useCallback(async (id: number): Promise<Provider | null> => {
     try {
       const provider = await providerService.getById(id);
       return provider;
-    } catch (err: any) {
-      setError(err.message || 'Error al cargar proveedor');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Error al cargar proveedor');
       return null;
     }
   }, []);
 
-  /**
-   * Crea un nuevo proveedor
-   */
   const createProvider = useCallback(async (provider: CreateProviderRequest): Promise<Provider | null> => {
     setLoading(true);
     setError(null);
     try {
       const newProvider = await providerService.create(provider);
-      setProviders((prev) => [...prev, newProvider]);
+      if (enabled) await fetchProviders();
       return newProvider;
-    } catch (err: any) {
-      setError(err.message || 'Error al crear proveedor');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Error al crear proveedor');
       return null;
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [enabled, fetchProviders]);
 
-  /**
-   * Actualiza un proveedor existente
-   */
   const updateProvider = useCallback(async (id: number, provider: UpdateProviderRequest): Promise<Provider | null> => {
     setLoading(true);
     setError(null);
     try {
       const updatedProvider = await providerService.update(id, provider);
-      setProviders((prev) =>
-        prev.map((p) => (p.id === id ? updatedProvider : p))
-      );
+      if (enabled) await fetchProviders();
       return updatedProvider;
-    } catch (err: any) {
-      setError(err.message || 'Error al actualizar proveedor');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Error al actualizar proveedor');
       return null;
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [enabled, fetchProviders]);
 
-  /**
-   * Elimina (da de baja) un proveedor
-   */
   const deleteProvider = useCallback(async (id: number): Promise<boolean> => {
     setLoading(true);
     setError(null);
     try {
       await providerService.delete(id);
-      setProviders((prev) => prev.filter((p) => p.id !== id));
+      if (enabled) await fetchProviders();
       return true;
-    } catch (err: any) {
-      setError(err.message || 'Error al eliminar proveedor');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Error al eliminar proveedor');
       return false;
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [enabled, fetchProviders]);
 
-  // Cargar proveedores al montar el componente
   useEffect(() => {
-    // Convencion del proyecto: carga inicial con funcion de refresh compartida.
+    // Fetching synchronizes the hook with its query parameters.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    fetchProviders();
-  }, [fetchProviders]);
+    if (enabled) fetchProviders();
+  }, [enabled, fetchProviders]);
 
   return {
-    providers,
+    providers: result.items,
+    totalCount: result.totalCount,
+    page: result.page,
+    pageSize: result.pageSize,
     loading,
     error,
     fetchProviders,

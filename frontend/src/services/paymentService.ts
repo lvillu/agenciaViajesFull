@@ -4,7 +4,7 @@
  */
 
 import { apiClient } from './apiClient';
-import { ApiResponse } from '@/types/api';
+import { ApiResponse, PageRequest, PagedResponse } from '@/types/api';
 import {
   Payment,
   CreatePaymentRequest,
@@ -16,9 +16,10 @@ export const paymentService = {
   /**
    * Obtiene la lista de todos los pagos
    */
-  async getAll(): Promise<Payment[]> {
-    const response = await apiClient.get<ApiResponse<Payment[]>>(
-      PAYMENT_ENDPOINTS.LIST
+  async getAll(request: PageRequest = {}): Promise<PagedResponse<Payment>> {
+    const response = await apiClient.get<ApiResponse<PagedResponse<Payment>>>(
+      PAYMENT_ENDPOINTS.LIST,
+      { params: request }
     );
 
     if (!response.data.isSuccess) {
@@ -31,11 +32,11 @@ export const paymentService = {
   /**
    * Obtiene los pagos de una venta específica
    */
-  async getBySale(saleId: number): Promise<Payment[]> {
-    const response = await apiClient.get<ApiResponse<Payment[]>>(
+  async getBySale(saleId: number, request: PageRequest = {}): Promise<PagedResponse<Payment>> {
+    const response = await apiClient.get<ApiResponse<PagedResponse<Payment>>>(
       PAYMENT_ENDPOINTS.LIST,
       {
-        params: { saleId },
+        params: { ...request, saleId },
       }
     );
 

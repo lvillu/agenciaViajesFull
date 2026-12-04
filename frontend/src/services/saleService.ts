@@ -4,7 +4,7 @@
  */
 
 import { apiClient } from './apiClient';
-import { ApiResponse } from '@/types/api';
+import { ApiResponse, PageRequest, PagedResponse } from '@/types/api';
 import {
   Sale,
   SaleWithTotals,
@@ -18,11 +18,11 @@ export const saleService = {
   /**
    * Obtiene la lista de todas las ventas
    */
-  async getAll(includeInactive: boolean = false): Promise<Sale[]> {
-    const response = await apiClient.get<ApiResponse<Sale[]>>(
+  async getAll(request: PageRequest & { includeInactive?: boolean } = {}): Promise<PagedResponse<Sale>> {
+    const response = await apiClient.get<ApiResponse<PagedResponse<Sale>>>(
       SALE_ENDPOINTS.LIST,
       {
-        params: { includeInactive },
+        params: { ...request, includeInactive: request.includeInactive ?? false },
       }
     );
 

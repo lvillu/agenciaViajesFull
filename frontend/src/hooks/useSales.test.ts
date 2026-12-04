@@ -23,10 +23,17 @@ const buildSale = (id: number) => ({
   active: true,
 });
 
+const buildPage = (items: ReturnType<typeof buildSale>[]) => ({
+  items,
+  page: 1,
+  pageSize: 25,
+  totalCount: items.length,
+});
+
 describe('useSales', () => {
   beforeEach(() => {
     Object.values(mocked).forEach((fn) => fn.mockReset());
-    mocked.getAll.mockResolvedValue([buildSale(1), buildSale(2)]);
+    mocked.getAll.mockResolvedValue(buildPage([buildSale(1), buildSale(2)]));
   });
 
   it('carga ventas al montar', async () => {
@@ -36,13 +43,23 @@ describe('useSales', () => {
 
     expect(result.current.sales).toHaveLength(2);
     expect(result.current.error).toBeNull();
-    expect(mocked.getAll).toHaveBeenCalledWith(false);
+    expect(mocked.getAll).toHaveBeenCalledWith({
+      page: 1,
+      pageSize: 25,
+      searchTerm: '',
+      includeInactive: false,
+    });
   });
 
   it('respeta includeInactive al montar', async () => {
-    renderHook(() => useSales(true));
+    renderHook(() => useSales({ includeInactive: true }));
 
-    await waitFor(() => expect(mocked.getAll).toHaveBeenCalledWith(true));
+    await waitFor(() => expect(mocked.getAll).toHaveBeenCalledWith({
+      page: 1,
+      pageSize: 25,
+      searchTerm: '',
+      includeInactive: true,
+    }));
   });
 
   it('deleteSale elimina de la lista y retorna true', async () => {
@@ -50,6 +67,7 @@ describe('useSales', () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
 
     mocked.delete.mockResolvedValue(undefined);
+    mocked.getAll.mockResolvedValue(buildPage([buildSale(2)]));
 
     let ok = false;
     await act(async () => {
