@@ -5,7 +5,7 @@ using MediatR;
 
 namespace agenciaViajes.Application.Features.Client.GetClientsList
 {
-    public class GetClientsListHandler : IRequestHandler<GetClientsListQuery, Result<List<ClientResponse>>>
+    public class GetClientsListHandler : IRequestHandler<GetClientsListQuery, Result<PagedResult<ClientResponse>>>
     {
         private readonly IClientRepository _clientRepository;
 
@@ -14,11 +14,16 @@ namespace agenciaViajes.Application.Features.Client.GetClientsList
             _clientRepository = clientRepository;
         }
 
-        public async Task<Result<List<ClientResponse>>> Handle(GetClientsListQuery request, CancellationToken cancellationToken)
+        public async Task<Result<PagedResult<ClientResponse>>> Handle(GetClientsListQuery request, CancellationToken cancellationToken)
         {
-            var clients = await _clientRepository.GetAllAsync(request.IncludeInactive, cancellationToken);
+            var clients = await _clientRepository.GetPageAsync(
+                request.IncludeInactive,
+                request.Page,
+                request.PageSize,
+                request.SearchTerm,
+                cancellationToken);
 
-            var response = clients.Select(c => new ClientResponse
+            var response = clients.Map(c => new ClientResponse
             {
                 Id = c.Id,
                 Name = c.Name,
@@ -28,9 +33,9 @@ namespace agenciaViajes.Application.Features.Client.GetClientsList
                 Email = c.Email,
                 BirthDate = c.BirthDate,
                 Active = c.Active
-            }).ToList();
+            });
 
-            return Result<List<ClientResponse>>.Success(response);
+            return Result<PagedResult<ClientResponse>>.Success(response);
         }
     }
 }

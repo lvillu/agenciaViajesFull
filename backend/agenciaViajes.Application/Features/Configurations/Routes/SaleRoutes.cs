@@ -4,6 +4,7 @@ using agenciaViajes.Application.Features.Sale.DeleteSale;
 using agenciaViajes.Application.Features.Sale.GetSaleById;
 using agenciaViajes.Application.Features.Sale.GetSalesList;
 using agenciaViajes.Application.Features.Sale.UpdateSale;
+using agenciaViajes.Application.Domain.Shared;
 using MediatR;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -22,7 +23,11 @@ namespace agenciaViajes.Application.Features.Configurations.Routes
                 .WithTags(ROUTE_TAGS)
                 .RequireAuthorization();
 
-            saleGroup.MapGet("/", GetSalesList);
+            saleGroup.MapGet("/", GetSalesList)
+                .WithName("GetSales")
+                .WithSummary("Get a page of sales")
+                .WithDescription("Returns sales filtered by active status and search term, ordered by travel date.")
+                .Produces(StatusCodes.Status200OK);
             saleGroup.MapGet("/{id:int}", GetSaleById);
             saleGroup.MapPost("/", CreateSale);
             saleGroup.MapPut("/{id:int}", UpdateSale);
@@ -32,9 +37,14 @@ namespace agenciaViajes.Application.Features.Configurations.Routes
         private static async Task<IResult> GetSalesList(
             ISender sender,
             bool includeInactive = false,
+            int page = 1,
+            int pageSize = PaginationParameters.DefaultPageSize,
+            string? searchTerm = null,
             CancellationToken cancellationToken = default)
         {
-            var response = await sender.Send(new GetSalesListQuery(includeInactive), cancellationToken);
+            var response = await sender.Send(
+                new GetSalesListQuery(includeInactive, page, pageSize, searchTerm),
+                cancellationToken);
             return response.IsSuccess ? Results.Ok(response) : Results.BadRequest(response);
         }
 

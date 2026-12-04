@@ -1,5 +1,6 @@
 using agenciaViajes.Application.Domain.Entities;
 using agenciaViajes.Application.Domain.Repositories;
+using agenciaViajes.Application.Domain.Shared;
 using agenciaViajes.Application.Infrastructure.Context;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,14 +15,19 @@ namespace agenciaViajes.Application.Infrastructure.Persistance
             _context = context;
         }
 
-        public async Task<List<Sale>> GetAllAsync(bool includeInactive = false, CancellationToken cancellationToken = default)
+        public async Task<PagedResult<Sale>> GetPageAsync(
+            bool includeInactive,
+            int page,
+            int pageSize,
+            string? searchTerm,
+            CancellationToken cancellationToken = default)
         {
+            var pagination = PaginationParameters.Normalize(page, pageSize);
             var query = _context.Sales
+                .AsNoTracking()
                 .Include(s => s.Client)
-                .Include(s => s.Provider)
                 .Include(s => s.SaleProviders)
                     .ThenInclude(sp => sp.Provider)
-                .Include(s => s.Payments)
                 .AsQueryable();
 
             if (!includeInactive)
@@ -29,9 +35,46 @@ namespace agenciaViajes.Application.Infrastructure.Persistance
                 query = query.Where(s => s.Active);
             }
 
-            return await query
+            if (!string.IsNullOrWhiteSpace(searchTerm))
+            {
+                var pattern = $"%{searchTerm.Trim()}%";
+                query = query.Where(s =>
+                    s.Description != null && EF.Functions.ILike(s.Description, pattern)
+                    || s.ReservationNumber != null && EF.Functions.ILike(s.ReservationNumber, pattern)
+                    || s.Client != null && (
+                        EF.Functions.ILike(s.Client.Name, pattern)
+                        || EF.Functions.ILike(s.Client.LastName, pattern))
+                    || s.SaleProviders.Any(sp =>
+                        sp.ReservationNumber != null && EF.Functions.ILike(sp.ReservationNumber, pattern)
+                        || sp.Provider != null && EF.Functions.ILike(sp.Provider.Name, pattern)));
+            }
+
+            var totalCount = await query.CountAsync(cancellationToken);
+            var items = await query
                 .OrderByDescending(s => s.TravelDate)
+                .ThenByDescending(s => s.Id)
+                .Skip(pagination.Offset)
+                .Take(pagination.PageSize)
                 .ToListAsync(cancellationToken);
+
+            return new PagedResult<Sale>(items, pagination.Page, pagination.PageSize, totalCount);
+        }
+
+        public async Task<Dictionary<int, decimal>> GetPaidTotalsBySaleIdsAsync(
+            IReadOnlyCollection<int> saleIds,
+            CancellationToken cancellationToken = default)
+        {
+            if (saleIds.Count == 0)
+            {
+                return new Dictionary<int, decimal>();
+            }
+
+            return await _context.Payments
+                .AsNoTracking()
+                .Where(payment => saleIds.Contains(payment.SaleId))
+                .GroupBy(payment => payment.SaleId)
+                .Select(group => new { SaleId = group.Key, TotalPaid = group.Sum(payment => payment.Amount) })
+                .ToDictionaryAsync(item => item.SaleId, item => item.TotalPaid, cancellationToken);
         }
 
         public async Task<Sale?> GetByIdAsync(int id, CancellationToken cancellationToken = default)

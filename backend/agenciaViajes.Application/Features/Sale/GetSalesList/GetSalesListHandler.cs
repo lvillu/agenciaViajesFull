@@ -5,7 +5,7 @@ using MediatR;
 
 namespace agenciaViajes.Application.Features.Sale.GetSalesList
 {
-    public class GetSalesListHandler : IRequestHandler<GetSalesListQuery, Result<List<SaleResponse>>>
+    public class GetSalesListHandler : IRequestHandler<GetSalesListQuery, Result<PagedResult<SaleResponse>>>
     {
         private readonly ISaleRepository _saleRepository;
 
@@ -14,18 +14,23 @@ namespace agenciaViajes.Application.Features.Sale.GetSalesList
             _saleRepository = saleRepository;
         }
 
-        public async Task<Result<List<SaleResponse>>> Handle(GetSalesListQuery request, CancellationToken cancellationToken)
+        public async Task<Result<PagedResult<SaleResponse>>> Handle(GetSalesListQuery request, CancellationToken cancellationToken)
         {
-            var sales = await _saleRepository.GetAllAsync(request.IncludeInactive, cancellationToken);
+            var sales = await _saleRepository.GetPageAsync(
+                request.IncludeInactive,
+                request.Page,
+                request.PageSize,
+                request.SearchTerm,
+                cancellationToken);
+            var totalPaidBySaleId = await _saleRepository.GetPaidTotalsBySaleIdsAsync(
+                sales.Items.Select(sale => sale.Id).ToArray(),
+                cancellationToken);
 
-            var responses = new List<SaleResponse>();
-
-            foreach (var sale in sales)
+            var responses = sales.Map(sale =>
             {
-                var totalPaid = await _saleRepository.GetTotalPaidAsync(sale.Id, cancellationToken);
+                var totalPaid = totalPaidBySaleId.GetValueOrDefault(sale.Id);
                 var remainingBalance = sale.TotalAmount - totalPaid;
-
-                responses.Add(new SaleResponse
+                return new SaleResponse
                 {
                     Id = sale.Id,
                     ClientId = sale.ClientId,
@@ -58,10 +63,10 @@ namespace agenciaViajes.Application.Features.Sale.GetSalesList
                         ProviderAcronym = sp.Provider?.Acronym,
                         ReservationNumber = sp.ReservationNumber
                     }).ToList()
-                });
-            }
+                };
+            });
 
-            return Result<List<SaleResponse>>.Success(responses);
+            return Result<PagedResult<SaleResponse>>.Success(responses);
         }
     }
 }

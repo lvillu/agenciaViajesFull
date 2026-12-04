@@ -4,6 +4,7 @@ using agenciaViajes.Application.Features.Payment.DeletePayment;
 using agenciaViajes.Application.Features.Payment.GetPaymentById;
 using agenciaViajes.Application.Features.Payment.GetPaymentsList;
 using agenciaViajes.Application.Features.Payment.UpdatePayment;
+using agenciaViajes.Application.Domain.Shared;
 using MediatR;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -23,7 +24,11 @@ namespace agenciaViajes.Application.Features.Configurations.Routes
                 .WithTags(ROUTE_TAGS)
                 .RequireAuthorization();
 
-            paymentGroup.MapGet("/", GetPaymentsList);
+            paymentGroup.MapGet("/", GetPaymentsList)
+                .WithName("GetPayments")
+                .WithSummary("Get a page of payments")
+                .WithDescription("Returns payments for all sales or a specific sale, with optional search.")
+                .Produces(StatusCodes.Status200OK);
             paymentGroup.MapGet("/{id:int}", GetPaymentById);
             paymentGroup.MapPost("/", CreatePayment);
             paymentGroup.MapPut("/{id:int}", UpdatePayment);
@@ -33,9 +38,14 @@ namespace agenciaViajes.Application.Features.Configurations.Routes
         private static async Task<IResult> GetPaymentsList(
             ISender sender,
             [FromQuery] int? saleId,
+            [FromQuery] int page = 1,
+            [FromQuery] int pageSize = PaginationParameters.DefaultPageSize,
+            [FromQuery] string? searchTerm = null,
             CancellationToken cancellationToken = default)
         {
-            var response = await sender.Send(new GetPaymentsListQuery(saleId), cancellationToken);
+            var response = await sender.Send(
+                new GetPaymentsListQuery(saleId, page, pageSize, searchTerm),
+                cancellationToken);
             return response.IsSuccess ? Results.Ok(response) : Results.BadRequest(response);
         }
 

@@ -1,6 +1,56 @@
-@agenciaViajes.Api_HostAddress = http://localhost:5034
+@baseUrl = http://localhost:5050
+@token = replace-with-local-access-token
 
-GET {{agenciaViajes.Api_HostAddress}}/weatherforecast/
+### Clients, page 1
+GET {{baseUrl}}/Client?page=1&pageSize=25
+Authorization: Bearer {{token}}
 Accept: application/json
 
 ###
+
+### Search clients
+GET {{baseUrl}}/Client?page=1&pageSize=25&searchTerm=ana
+Authorization: Bearer {{token}}
+Accept: application/json
+
+###
+
+### Providers, page 1
+GET {{baseUrl}}/Provider?page=1&pageSize=25
+Authorization: Bearer {{token}}
+Accept: application/json
+
+###
+
+### Sales, page 1
+GET {{baseUrl}}/Sale?page=1&pageSize=25
+Authorization: Bearer {{token}}
+Accept: application/json
+
+###
+
+### Payments for one sale
+GET {{baseUrl}}/Payment?saleId=1&page=1&pageSize=25
+Authorization: Bearer {{token}}
+Accept: application/json
+
+###
+
+### Dashboard card counts and summary
+GET {{baseUrl}}/Dashboard/cards
+Authorization: Bearer {{token}}
+Accept: application/json
+
+###
+
+### Dashboard pending settlements
+GET {{baseUrl}}/Dashboard/pending-settlements?page=1&pageSize=25
+Authorization: Bearer {{token}}
+Accept: application/json
+
+###
+
+### Dashboard near cancellations
+GET {{baseUrl}}/Dashboard/near-cancellation?page=1&pageSize=25
+Authorization: Bearer {{token}}
+Accept: application/json

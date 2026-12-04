@@ -4,5 +4,9 @@ using MediatR;
 
 namespace agenciaViajes.Application.Features.Provider.GetProvidersList
 {
-    public sealed record GetProvidersListQuery(bool IncludeInactive = false) : IRequest<Result<List<ProviderResponse>>> { }
+    public sealed record GetProvidersListQuery(
+        bool IncludeInactive = false,
+        int Page = 1,
+        int PageSize = PaginationParameters.DefaultPageSize,
+        string? SearchTerm = null) : IRequest<Result<PagedResult<ProviderResponse>>> { }
 }

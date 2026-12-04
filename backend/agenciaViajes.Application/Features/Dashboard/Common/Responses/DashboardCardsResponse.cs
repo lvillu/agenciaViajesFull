@@ -4,9 +4,7 @@ namespace agenciaViajes.Application.Features.Dashboard.Common.Responses
     {
         public decimal EstimatedProfitCurrentMonth { get; set; }
         public int PendingSettlementCount { get; set; }
-        public List<DashboardSaleItem> PendingSettlementSales { get; set; } = new();
         public int NearCancellationCount { get; set; }
-        public List<DashboardSaleItem> NearCancellationSales { get; set; } = new();
     }
 
     public class DashboardSaleItem
