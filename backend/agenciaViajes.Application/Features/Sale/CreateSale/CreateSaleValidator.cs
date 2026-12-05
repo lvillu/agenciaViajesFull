@@ -23,6 +23,11 @@ namespace agenciaViajes.Application.Features.Sale.CreateSale
             RuleFor(x => x.TotalAmount)
                 .GreaterThan(0).WithMessage("El monto total debe ser mayor a 0");
 
+            RuleFor(x => x.ExchangeRate)
+                .NotNull().WithMessage("El tipo de cambio es requerido para reservas en dólares")
+                .GreaterThan(0).WithMessage("El tipo de cambio debe ser mayor a 0")
+                .When(x => x.IsDollar);
+
             RuleFor(x => x.CommissionableAmount)
                 .GreaterThanOrEqualTo(0).WithMessage("El monto comisionable no puede ser negativo")
                 .LessThanOrEqualTo(x => x.TotalAmount).WithMessage("El monto comisionable no puede superar el monto total")

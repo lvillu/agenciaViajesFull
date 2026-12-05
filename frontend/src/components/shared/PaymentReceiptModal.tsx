@@ -411,6 +411,11 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
                 >
                   {formatCurrency(payment.amount, currency)}
                 </Typography>
+                {isDollar && payment.amountMXN !== undefined && payment.amountMXN !== null && (
+                  <Typography sx={{ fontSize: '0.8rem', color: '#3D7A82', mt: 0.25 }}>
+                    Equivalente: {formatCurrency(payment.amountMXN, false)}
+                  </Typography>
+                )}
               </Box>
 
               {/* Saldo Pendiente */}
