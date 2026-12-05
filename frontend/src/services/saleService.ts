@@ -183,12 +183,19 @@ export const saleService = {
    */
   calculateRequiredDeposit(
     totalAmount: number,
-    depositPercentage?: number
+    depositPercentage?: number,
+    exchangeRate?: number,
   ): number | undefined {
     if (!depositPercentage || depositPercentage <= 0) {
       return undefined;
     }
 
-    return (totalAmount * depositPercentage) / 100;
+    const totalInMXN = exchangeRate && exchangeRate > 0
+      ? totalAmount * exchangeRate
+      : totalAmount;
+    const depositInMXN = (totalInMXN * depositPercentage) / 100;
+    return exchangeRate && exchangeRate > 0
+      ? Math.round((depositInMXN / exchangeRate) * 100) / 100
+      : depositInMXN;
   },
 };

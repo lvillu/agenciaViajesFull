@@ -393,7 +393,7 @@ export const ViewPaymentsModal: React.FC<ViewPaymentsModalProps> = ({
                       py: 2,
                     }}
                   >
-                    Monto
+                    {isDollar ? 'Monto en USD' : 'Monto'}
                   </TableCell>
                   {isDollar && (
                     <>
@@ -421,7 +421,7 @@ export const ViewPaymentsModal: React.FC<ViewPaymentsModalProps> = ({
                           py: 2,
                         }}
                       >
-                        Valor en MXN
+                        Equivalente en MXN
                       </TableCell>
                     </>
                   )}
