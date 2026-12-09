@@ -69,4 +69,28 @@ describe('DataGrid', () => {
       position: 'sticky',
     });
   });
+
+  it('renders the configured search label and placeholder', () => {
+    render(
+      <DataGrid<Row>
+        columns={columns}
+        rows={[]}
+        getRowId={(row) => row.id}
+        page={1}
+        pageSize={10}
+        totalCount={0}
+        onPageChange={vi.fn()}
+        onPageSizeChange={vi.fn()}
+        loading={false}
+        emptyMessage="Sin resultados"
+        searchTerm=""
+        onSearchChange={vi.fn()}
+        searchLabel="Buscar proveedores"
+        searchPlaceholder="Buscar por nombre o acrónimo..."
+      />
+    );
+
+    expect(screen.getByLabelText('Buscar proveedores')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Buscar por nombre o acrónimo...')).toBeInTheDocument();
+  });
 });

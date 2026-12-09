@@ -33,11 +33,11 @@ import { useProviders } from '@/hooks/useProviders';
 import { useAlert } from '@/hooks/useAlert';
 import { Provider } from '@/types/provider';
 import { ProviderFormData } from '@/lib/validationSchemas';
-import { DataGrid } from '@/components/ui/DataGrid';
+import { DataGrid, DataGridSearch } from '@/components/ui/DataGrid';
 
 export default function ProveedoresPage() {
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(25);
+  const [pageSize, setPageSize] = useState(10);
   const [searchTerm, setSearchTerm] = useState('');
   const handleSearchChange = useCallback((value: string) => {
     setPage(1);
@@ -166,6 +166,13 @@ export default function ProveedoresPage() {
           </Alert>
         )}
 
+        <DataGridSearch
+          searchTerm={searchTerm}
+          onSearchChange={handleSearchChange}
+          searchLabel="Buscar proveedores"
+          searchPlaceholder="Buscar por nombre o acrónimo..."
+        />
+
         {/* Card con tabla de proveedores */}
         <Card
           sx={{
@@ -268,9 +275,6 @@ export default function ProveedoresPage() {
               emptyMessage={searchTerm ? 'No se encontraron proveedores que coincidan con la búsqueda' : 'No hay proveedores registrados'}
               loadingMessage="Cargando proveedores..."
               minWidth={900}
-              searchTerm={searchTerm}
-              onSearchChange={handleSearchChange}
-              searchPlaceholder="Buscar por nombre, acrónimo, email, teléfono o contacto..."
             />
           </CardContent>
         </Card>

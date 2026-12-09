@@ -35,10 +35,7 @@ namespace agenciaViajes.Application.Infrastructure.Persistance
                 var pattern = $"%{searchTerm.Trim()}%";
                 query = query.Where(p =>
                     EF.Functions.ILike(p.Name, pattern)
-                    || EF.Functions.ILike(p.Acronym, pattern)
-                    || EF.Functions.ILike(p.Email, pattern)
-                    || EF.Functions.ILike(p.Phone, pattern)
-                    || EF.Functions.ILike(p.ProviderContactName, pattern));
+                    || EF.Functions.ILike(p.Acronym, pattern));
             }
 
             var totalCount = await query.CountAsync(cancellationToken);

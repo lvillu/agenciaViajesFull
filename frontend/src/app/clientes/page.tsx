@@ -32,11 +32,11 @@ import { useClients } from '@/hooks/useClients';
 import { useAlert } from '@/hooks/useAlert';
 import { Client } from '@/types/client';
 import { ClientFormData } from '@/lib/validationSchemas';
-import { DataGrid } from '@/components/ui/DataGrid';
+import { DataGrid, DataGridSearch } from '@/components/ui/DataGrid';
 
 export default function ClientesPage() {
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(25);
+  const [pageSize, setPageSize] = useState(10);
   const [searchTerm, setSearchTerm] = useState('');
   const handleSearchChange = useCallback((value: string) => {
     setPage(1);
@@ -167,6 +167,13 @@ export default function ClientesPage() {
           </Button>
         </Box>
 
+        <DataGridSearch
+          searchTerm={searchTerm}
+          onSearchChange={handleSearchChange}
+          searchLabel="Buscar clientes"
+          searchPlaceholder="Buscar clientes por nombre o apellido..."
+        />
+
         {/* Card con tabla de clientes */}
         <Card
           sx={{
@@ -232,9 +239,6 @@ export default function ClientesPage() {
               error={error}
               emptyMessage={searchTerm ? 'No se encontraron clientes que coincidan con la búsqueda' : 'No hay clientes registrados'}
               loadingMessage="Cargando clientes..."
-              searchTerm={searchTerm}
-              onSearchChange={handleSearchChange}
-              searchPlaceholder="Buscar clientes por nombre, email o teléfono..."
             />
           </CardContent>
         </Card>

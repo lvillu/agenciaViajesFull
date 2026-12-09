@@ -27,6 +27,50 @@ export interface DataGridColumn<T> {
   render: (row: T) => ReactNode;
 }
 
+interface DataGridSearchProps {
+  searchTerm: string;
+  onSearchChange: (searchTerm: string) => void;
+  searchLabel?: string;
+  searchPlaceholder?: string;
+}
+
+export function DataGridSearch({
+  searchTerm,
+  onSearchChange,
+  searchLabel,
+  searchPlaceholder = 'Buscar...',
+}: DataGridSearchProps) {
+  const [searchInput, setSearchInput] = useState(searchTerm);
+
+  useEffect(() => {
+    if (searchInput === searchTerm) return;
+
+    const timer = window.setTimeout(() => onSearchChange(searchInput), 300);
+    return () => window.clearTimeout(timer);
+  }, [onSearchChange, searchInput, searchTerm]);
+
+  return (
+    <TextField
+      fullWidth
+      size="small"
+      label={searchLabel}
+      value={searchInput}
+      placeholder={searchPlaceholder}
+      onChange={(event) => setSearchInput(event.target.value)}
+      sx={{ mb: 2 }}
+      slotProps={{
+        input: {
+          startAdornment: (
+            <InputAdornment position="start">
+              <SearchIcon color="disabled" />
+            </InputAdornment>
+          ),
+        },
+      }}
+    />
+  );
+}
+
 interface DataGridProps<T> {
   columns: DataGridColumn<T>[];
   rows: T[];
@@ -43,6 +87,7 @@ interface DataGridProps<T> {
   minWidth?: number;
   searchTerm?: string;
   onSearchChange?: (searchTerm: string) => void;
+  searchLabel?: string;
   searchPlaceholder?: string;
 }
 
@@ -62,17 +107,9 @@ export function DataGrid<T>({
   minWidth,
   searchTerm = '',
   onSearchChange,
+  searchLabel,
   searchPlaceholder = 'Buscar...',
 }: DataGridProps<T>) {
-  const [searchInput, setSearchInput] = useState(searchTerm);
-
-  useEffect(() => {
-    if (!onSearchChange || searchInput === searchTerm) return;
-
-    const timer = window.setTimeout(() => onSearchChange(searchInput), 300);
-    return () => window.clearTimeout(timer);
-  }, [onSearchChange, searchInput, searchTerm]);
-
   useEffect(() => {
     if (loading) return;
     const lastPage = Math.max(1, Math.ceil(totalCount / pageSize));
@@ -82,22 +119,11 @@ export function DataGrid<T>({
   return (
     <Box>
       {onSearchChange && (
-        <TextField
-          fullWidth
-          size="small"
-          value={searchInput}
-          placeholder={searchPlaceholder}
-          onChange={(event) => setSearchInput(event.target.value)}
-          sx={{ mb: 2, bgcolor: 'background.paper' }}
-          slotProps={{
-            input: {
-              startAdornment: (
-                <InputAdornment position="start">
-                  <SearchIcon color="disabled" />
-                </InputAdornment>
-              ),
-            },
-          }}
+        <DataGridSearch
+          searchTerm={searchTerm}
+          onSearchChange={onSearchChange}
+          searchLabel={searchLabel}
+          searchPlaceholder={searchPlaceholder}
         />
       )}
 
