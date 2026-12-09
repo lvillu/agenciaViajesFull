@@ -5,7 +5,7 @@
 
 'use client';
 
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Container,
   Box,
@@ -20,12 +20,20 @@ import {
   DialogActions,
   Chip,
   Tooltip,
+  TextField,
+  MenuItem,
+  Collapse,
+  InputAdornment,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 import PaymentIcon from '@mui/icons-material/Payment';
 import VisibilityIcon from '@mui/icons-material/Visibility';
+import SearchIcon from '@mui/icons-material/Search';
+import { z } from 'zod';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useRouter } from 'next/navigation';
 import { Header } from '@/components/shared/Header';
 import { Footer } from '@/components/shared/Footer';
@@ -35,29 +43,84 @@ import { ViewPaymentsModal } from '@/components/shared/ViewPaymentsModal';
 import { AddPaymentModal } from '@/components/shared/AddPaymentModal';
 import { useSales } from '@/hooks/useSales';
 import { usePayments } from '@/hooks/usePayments';
-import { Sale, SaleWithTotals } from '@/types/sale';
+import { Sale, SaleDisplayStatus, SaleWithTotals } from '@/types/sale';
 import { saleService } from '@/services/saleService';
 import { formatCurrency } from '@/lib/formatCurrency';
 import { DataGrid } from '@/components/ui/DataGrid';
+import { PagedAutocomplete } from '@/components/shared/PagedAutocomplete';
+import { providerService } from '@/services/providerService';
+import { PageRequest } from '@/types/api';
+import { Provider } from '@/types/provider';
+
+const dateFiltersSchema = z.object({
+  travelDateFrom: z.union([z.literal(''), z.iso.date()]),
+  travelDateTo: z.union([z.literal(''), z.iso.date()]),
+}).refine(
+  ({ travelDateFrom, travelDateTo }) => !travelDateFrom || !travelDateTo || travelDateFrom <= travelDateTo,
+  { path: ['travelDateTo'], message: 'La fecha hasta no puede ser anterior a la fecha desde' },
+);
+type DateFilters = z.infer<typeof dateFiltersSchema>;
+const emptyDates: DateFilters = { travelDateFrom: '', travelDateTo: '' };
+const statuses = ['Pendiente', 'Pago Parcial', 'Liquidado', 'Cancelada', 'Por Cancelar'] as const satisfies readonly SaleDisplayStatus[];
+const fetchProviders = (request: PageRequest) => providerService.getAll({ ...request, includeInactive: true });
+const getProviderLabel = (provider: Provider) => provider.name;
 
 export default function ReservasPage() {
   const router = useRouter();
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(25);
+  const [pageSize, setPageSize] = useState(10);
   const [searchTerm, setSearchTerm] = useState('');
+  const [searchInput, setSearchInput] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [providerId, setProviderId] = useState<number | undefined>();
+  const [status, setStatus] = useState<(typeof statuses)[number] | ''>('');
+  const [appliedDates, setAppliedDates] = useState<DateFilters>(emptyDates);
+  const { control, reset, trigger, formState: { errors } } = useForm<DateFilters>({
+    resolver: zodResolver(dateFiltersSchema),
+    defaultValues: emptyDates,
+    mode: 'onChange',
+  });
+  const dateFrom = useWatch({ control, name: 'travelDateFrom' });
+  const dateTo = useWatch({ control, name: 'travelDateTo' });
   const [paymentsPage, setPaymentsPage] = useState(1);
   const [paymentsPageSize, setPaymentsPageSize] = useState(25);
   const [paymentsSearchTerm, setPaymentsSearchTerm] = useState('');
-  const handleSearchChange = useCallback((value: string) => {
-    setPage(1);
-    setSearchTerm(value);
-  }, []);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSearchTerm(searchInput), 300);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
 
-  const { sales, totalCount, loading, error, deleteSale, fetchSales } = useSales({
+  useEffect(() => {
+    const result = dateFiltersSchema.safeParse({ travelDateFrom: dateFrom, travelDateTo: dateTo });
+    if (result.success) {
+      // Solo enviar rangos validados; conservar el último válido mientras se corrige.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setAppliedDates(result.data);
+    }
+  }, [dateFrom, dateTo]);
+
+  const clearFilters = useCallback(() => {
+    setPage(1);
+    setSearchInput('');
+    setSearchTerm('');
+    setProviderId(undefined);
+    setStatus('');
+    setAppliedDates(emptyDates);
+    reset(emptyDates);
+  }, [reset]);
+  const activeFilters = Number(!!searchInput.trim()) + Number(!!dateFrom) + Number(!!dateTo)
+    + Number(providerId !== undefined) + Number(!!status);
+
+  const salesOptions = {
     page,
     pageSize,
     searchTerm,
-  });
+    travelDateFrom: appliedDates.travelDateFrom || undefined,
+    travelDateTo: appliedDates.travelDateTo || undefined,
+    providerId,
+    status: status || undefined,
+  };
+  const { sales, totalCount, loading, error, deleteSale, fetchSales } = useSales(salesOptions);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [saleToDelete, setSaleToDelete] = useState<Sale | null>(null);
 
@@ -154,38 +217,23 @@ export default function ReservasPage() {
   };
 
   const getStatusChip = (sale: SaleWithTotals) => {
-    if (sale.balance === 0) {
-      return (
-        <Chip
-          label="Liquidado"
-          size="small"
-          sx={{ bgcolor: '#dcfce7', color: '#16a34a', fontWeight: 700, fontSize: '11px', border: 'none' }}
-        />
-      );
-    }
-    if (sale.isOverdue) {
-      return (
-        <Chip
-          label="Vencido"
-          size="small"
-          sx={{ bgcolor: '#fee2e2', color: '#991b1b', fontWeight: 700, fontSize: '11px', border: 'none' }}
-        />
-      );
-    }
-    if (sale.totalPaid > 0) {
-      return (
-        <Chip
-          label="Pago Parcial"
-          size="small"
-          sx={{ bgcolor: '#fef9c3', color: '#854d0e', fontWeight: 700, fontSize: '11px', border: 'none' }}
-        />
-      );
-    }
+    if (!sale.displayStatus) return <Typography color="text.secondary">—</Typography>;
     return (
       <Chip
-        label="Pendiente"
+        label={sale.displayStatus}
         size="small"
-        sx={{ bgcolor: 'rgba(189, 191, 220, 0.25)', color: '#8B8DA8', fontWeight: 700, fontSize: '11px', border: 'none' }}
+        sx={{
+          ...({
+            Pendiente: { bgcolor: 'rgba(189, 191, 220, 0.25)', color: '#8B8DA8' },
+            'Pago Parcial': { bgcolor: '#fef9c3', color: '#854d0e' },
+            Liquidado: { bgcolor: '#dcfce7', color: '#16a34a' },
+            Cancelada: { bgcolor: '#fee2e2', color: '#991b1b' },
+            'Por Cancelar': { bgcolor: '#fef9c3', color: '#854d0e' },
+          })[sale.displayStatus],
+          fontWeight: 700,
+          fontSize: '11px',
+          border: 'none',
+        }}
       />
     );
   };
@@ -210,6 +258,89 @@ export default function ReservasPage() {
             Nueva Reserva
           </Button>
         </Box>
+
+        <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, gap: 2, alignItems: { sm: 'center' }, mb: 2 }}>
+          <TextField
+            fullWidth
+            size="small"
+            label="Buscar reservas"
+            placeholder="Buscar por cliente, proveedor, clave de reserva o descripción..."
+            value={searchInput}
+            onChange={(event) => {
+              setPage(1);
+              setSearchInput(event.target.value);
+            }}
+            slotProps={{ inputLabel: { shrink: true }, input: { startAdornment: <InputAdornment position="start"><SearchIcon color="disabled" /></InputAdornment> } }}
+          />
+          <Button
+            variant="contained"
+            color="primary"
+            aria-expanded={filtersOpen}
+            aria-controls="filtros-reservas"
+            onClick={() => setFiltersOpen((open) => !open)}
+            sx={{ whiteSpace: 'nowrap' }}
+          >
+            {filtersOpen ? 'Ocultar filtros' : 'Mostrar filtros'} ({activeFilters})
+          </Button>
+          <Button variant="text" color="primary" onClick={clearFilters} sx={{ whiteSpace: 'nowrap' }}>
+            Limpiar filtros
+          </Button>
+        </Box>
+        <Collapse in={filtersOpen}>
+          <Box
+            id="filtros-reservas"
+            component="section"
+            aria-label="Filtros de reservas"
+            sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', lg: 'repeat(4, 1fr)' }, gap: 2, p: 2, mb: 2, bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: 2 }}
+          >
+            {(['travelDateFrom', 'travelDateTo'] as const).map((name) => (
+              <Controller
+                key={name}
+                name={name}
+                control={control}
+                render={({ field }) => (
+                  <TextField
+                    {...field}
+                    type="date"
+                    label={name === 'travelDateFrom' ? 'Fecha de viaje desde' : 'Fecha de viaje hasta'}
+                    slotProps={{ inputLabel: { shrink: true } }}
+                    error={!!errors[name]}
+                    helperText={errors[name]?.message}
+                    onChange={(event) => {
+                      field.onChange(event);
+                      setPage(1);
+                      void trigger(['travelDateFrom', 'travelDateTo']);
+                    }}
+                  />
+                )}
+              />
+            ))}
+            <PagedAutocomplete
+              label="Proveedor (todos)"
+              valueId={providerId ?? 0}
+              fetchPage={fetchProviders}
+              fetchById={providerService.getById}
+              getOptionLabel={getProviderLabel}
+              onChange={(provider) => {
+                setPage(1);
+                setProviderId(provider?.id);
+              }}
+            />
+            <TextField
+              select
+              label="Estado"
+              value={status}
+              onChange={(event) => {
+                setPage(1);
+                setStatus(event.target.value as (typeof statuses)[number] | '');
+              }}
+              slotProps={{ inputLabel: { shrink: true } }}
+            >
+              <MenuItem value="">Todos</MenuItem>
+              {statuses.map((value) => <MenuItem key={value} value={value}>{value}</MenuItem>)}
+            </TextField>
+          </Box>
+        </Collapse>
 
         {/* Tabla */}
         <Card
@@ -293,12 +424,9 @@ export default function ReservasPage() {
               }}
               loading={loading}
               error={error}
-              emptyMessage={searchTerm ? 'No se encontraron reservas que coincidan con la búsqueda' : 'No hay reservas registradas'}
+              emptyMessage={activeFilters ? 'No se encontraron reservas que coincidan con los filtros' : 'No hay reservas registradas'}
               loadingMessage="Cargando reservas..."
               minWidth={1830}
-              searchTerm={searchTerm}
-              onSearchChange={handleSearchChange}
-              searchPlaceholder="Buscar por cliente, proveedor, clave de reserva o descripción..."
             />
           </CardContent>
         </Card>

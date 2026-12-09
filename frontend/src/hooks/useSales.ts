@@ -5,12 +5,12 @@
 
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { saleService } from '@/services/saleService';
-import { Sale, SaleWithTotals } from '@/types/sale';
+import { Sale, SaleListFilters, SaleWithTotals } from '@/types/sale';
 import { DEFAULT_PAGE_SIZE, PageRequest, PagedResponse } from '@/types/api';
 
-interface UseSalesOptions extends PageRequest {
+interface UseSalesOptions extends PageRequest, SaleListFilters {
   includeInactive?: boolean;
 }
 
@@ -26,47 +26,92 @@ export const useSales = ({
   pageSize = DEFAULT_PAGE_SIZE,
   searchTerm = '',
   includeInactive = false,
+  travelDateFrom,
+  travelDateTo,
+  providerId,
+  status,
 }: UseSalesOptions = {}) => {
-  const [result, setResult] = useState<PagedResponse<Sale>>(() => emptyPage(page, pageSize));
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const key = JSON.stringify([page, pageSize, searchTerm, includeInactive, travelDateFrom, travelDateTo, providerId, status]);
+  const [state, setState] = useState<{
+    key: string;
+    result: PagedResponse<Sale>;
+    loading: boolean;
+    error: string | null;
+  }>(() => ({ key, result: emptyPage(page, pageSize), loading: true, error: null }));
+  const requestId = useRef(0);
+  const activeKey = useRef<string | null>(null);
+  const latestFetch = useRef<(() => Promise<void>) | null>(null);
 
   const fetchSales = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+    if (activeKey.current !== key) return;
+    const currentRequest = ++requestId.current;
+    setState((previous) => ({
+      key,
+      result: previous.key === key ? previous.result : emptyPage(page, pageSize),
+      loading: true,
+      error: null,
+    }));
     try {
-      setResult(await saleService.getAll({ page, pageSize, searchTerm, includeInactive }));
+      const result = await saleService.getAll({
+        page, pageSize, searchTerm, includeInactive,
+        ...(travelDateFrom !== undefined && { travelDateFrom }),
+        ...(travelDateTo !== undefined && { travelDateTo }),
+        ...(providerId !== undefined && { providerId }),
+        ...(status !== undefined && { status }),
+      });
+      if (requestId.current === currentRequest) {
+        setState({ key, result, loading: false, error: null });
+      }
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Error al cargar ventas');
-    } finally {
-      setLoading(false);
+      if (requestId.current === currentRequest) {
+        setState((previous) => ({
+          ...previous,
+          loading: false,
+          error: err instanceof Error ? err.message : 'Error al cargar ventas',
+        }));
+      }
     }
-  }, [includeInactive, page, pageSize, searchTerm]);
+  }, [includeInactive, key, page, pageSize, searchTerm, travelDateFrom, travelDateTo, providerId, status]);
 
   const deleteSale = async (id: number): Promise<boolean> => {
     try {
       await saleService.delete(id);
-      await fetchSales();
+      await latestFetch.current?.();
       return true;
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Error al eliminar venta');
+      setState((previous) => ({
+        ...previous,
+        error: err instanceof Error ? err.message : 'Error al eliminar venta',
+      }));
       return false;
     }
   };
 
   useEffect(() => {
+    const requestCounter = requestId;
+    activeKey.current = key;
+    latestFetch.current = fetchSales;
     // Convencion del proyecto: carga inicial con funcion de refresh compartida.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchSales();
-  }, [fetchSales]);
+    return () => {
+      activeKey.current = null;
+      latestFetch.current = null;
+      requestCounter.current++;
+    };
+  }, [fetchSales, key]);
+
+  // No mostrar datos ni errores de una consulta anterior durante el cambio de filtros.
+  const current = state.key === key
+    ? state
+    : { result: emptyPage(page, pageSize), loading: true, error: null };
 
   return {
-    sales: result.items,
-    totalCount: result.totalCount,
-    page: result.page,
-    pageSize: result.pageSize,
-    loading,
-    error,
+    sales: current.result.items,
+    totalCount: current.result.totalCount,
+    page: current.result.page,
+    pageSize: current.result.pageSize,
+    loading: current.loading,
+    error: current.error,
     fetchSales,
     deleteSale,
   };
@@ -92,8 +137,8 @@ export const useSale = (id: number | null) => {
     try {
       const data = await saleService.getByIdWithTotals(id);
       setSale(data);
-    } catch (err: any) {
-      setError(err.message || 'Error al cargar venta');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Error al cargar venta');
     } finally {
       setLoading(false);
     }

@@ -7,6 +7,7 @@ import { apiClient } from './apiClient';
 import { ApiResponse, PageRequest, PagedResponse } from '@/types/api';
 import {
   Sale,
+  SaleListFilters,
   SaleWithTotals,
   CreateSaleRequest,
   UpdateSaleRequest,
@@ -18,11 +19,19 @@ export const saleService = {
   /**
    * Obtiene la lista de todas las ventas
    */
-  async getAll(request: PageRequest & { includeInactive?: boolean } = {}): Promise<PagedResponse<Sale>> {
+  async getAll(request: PageRequest & SaleListFilters & { includeInactive?: boolean } = {}): Promise<PagedResponse<Sale>> {
+    const { travelDateFrom, travelDateTo, providerId, status, ...pagination } = request;
     const response = await apiClient.get<ApiResponse<PagedResponse<Sale>>>(
       SALE_ENDPOINTS.LIST,
       {
-        params: { ...request, includeInactive: request.includeInactive ?? false },
+        params: {
+          ...pagination,
+          includeInactive: request.includeInactive ?? false,
+          ...(travelDateFrom !== undefined && { travelDateFrom }),
+          ...(travelDateTo !== undefined && { travelDateTo }),
+          ...(providerId !== undefined && { providerId }),
+          ...(status !== undefined && { status }),
+        },
       }
     );
 

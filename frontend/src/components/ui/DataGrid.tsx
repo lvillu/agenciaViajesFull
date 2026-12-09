@@ -124,7 +124,7 @@ export function DataGrid<T>({
                     ...(column.stickyRight && {
                       position: 'sticky',
                       right: 0,
-                      zIndex: 2,
+                      zIndex: 4,
                       bgcolor: '#f2f2f8',
                       boxShadow: '-4px 0 8px rgba(0, 0, 0, 0.06)',
                     }),
@@ -171,9 +171,12 @@ export function DataGrid<T>({
                         ...(column.stickyRight && {
                           position: 'sticky',
                           right: 0,
-                          zIndex: 2,
-                          bgcolor: 'inherit',
+                          zIndex: 4,
+                          bgcolor: '#ffffff',
                           boxShadow: '-4px 0 8px rgba(0, 0, 0, 0.06)',
+                          '.MuiTableRow-root:hover &': { bgcolor: '#f5f5f5' },
+                          '.MuiTableRow-root.Mui-selected &': { bgcolor: '#e8eaf1' },
+                          '.MuiTableRow-root.Mui-selected:hover &': { bgcolor: '#e8eaf1' },
                         }),
                       }}
                     >

@@ -60,6 +60,11 @@ describe('DataGrid', () => {
       right: '0px',
       minWidth: '200px',
     });
+    expect(grid.getByRole('cell', { name: 'Ver' })).toHaveStyle({
+      position: 'sticky',
+      right: '0px',
+      backgroundColor: 'rgb(255, 255, 255)',
+    });
     expect(grid.getByRole('columnheader', { name: 'Nombre' })).not.toHaveStyle({
       position: 'sticky',
     });
