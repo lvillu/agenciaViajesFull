@@ -20,6 +20,7 @@ namespace agenciaViajes.Application.Features.Sale.Common.Responses
         public DateTime TravelDate { get; set; }
         public DateTime? ReturnDate { get; set; }
         public string? Status { get; set; }
+        public string? DisplayStatus { get; set; }
         public bool Active { get; set; }
         public decimal TotalPaid { get; set; }
         public decimal RemainingBalance { get; set; }

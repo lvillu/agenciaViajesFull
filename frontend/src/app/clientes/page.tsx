@@ -5,19 +5,13 @@
 
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   Container,
   Box,
   Typography,
   Card,
   CardContent,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
   IconButton,
   Dialog,
   DialogTitle,
@@ -25,14 +19,10 @@ import {
   DialogContentText,
   DialogActions,
   Chip,
-  TextField,
 } from '@mui/material';
 import PersonAddAlt1Icon from '@mui/icons-material/PersonAddAlt1';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
-import SearchIcon from '@mui/icons-material/Search';
-import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
-import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import { Header } from '@/components/shared/Header';
 import { Footer } from '@/components/shared/Footer';
 import { Breadcrumbs } from '@/components/shared/Breadcrumbs';
@@ -42,15 +32,26 @@ import { useClients } from '@/hooks/useClients';
 import { useAlert } from '@/hooks/useAlert';
 import { Client } from '@/types/client';
 import { ClientFormData } from '@/lib/validationSchemas';
+import { DataGrid, DataGridSearch } from '@/components/ui/DataGrid';
 
 export default function ClientesPage() {
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [searchTerm, setSearchTerm] = useState('');
+  const handleSearchChange = useCallback((value: string) => {
+    setPage(1);
+    setSearchTerm(value);
+  }, []);
+
   const {
     clients,
+    totalCount,
     loading,
+    error,
     createClient,
     updateClient,
     deleteClient,
-  } = useClients();
+  } = useClients({ page, pageSize, searchTerm });
 
   const { showSuccess, showError } = useAlert();
 
@@ -58,28 +59,6 @@ export default function ClientesPage() {
   const [selectedClient, setSelectedClient] = useState<Client | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [clientToDelete, setClientToDelete] = useState<Client | null>(null);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [page, setPage] = useState(0);
-  const rowsPerPage = 10;
-
-  // Filtrar clientes según el término de búsqueda
-  const filteredClients = useMemo(() => {
-    if (!searchTerm.trim()) return clients;
-
-    const term = searchTerm.toLowerCase();
-    return clients.filter(
-      (client) =>
-        client.name.toLowerCase().includes(term) ||
-        client.lastName.toLowerCase().includes(term) ||
-        (client.email && client.email.toLowerCase().includes(term)) ||
-        client.phone.toLowerCase().includes(term) ||
-        (client.address && client.address.toLowerCase().includes(term))
-    );
-  }, [clients, searchTerm]);
-
-  const totalPages = Math.ceil(filteredClients.length / rowsPerPage);
-  const paginatedClients = filteredClients.slice(page * rowsPerPage, (page + 1) * rowsPerPage);
-
   // Abrir modal para crear
   const handleOpenCreate = () => {
     setSelectedClient(null);
@@ -188,38 +167,12 @@ export default function ClientesPage() {
           </Button>
         </Box>
 
-        {/* Barra de búsqueda separada */}
-        <Box
-          sx={{
-            bgcolor: 'background.paper',
-            borderRadius: 2,
-            border: '1px solid',
-            borderColor: 'divider',
-            px: 1,
-            py: 0.5,
-            mb: 2,
-            display: 'flex',
-            alignItems: 'center',
-          }}
-        >
-          <SearchIcon sx={{ color: '#ADB0C8', ml: 1, mr: 0.5, flexShrink: 0 }} />
-          <TextField
-            fullWidth
-            variant="standard"
-            placeholder="Buscar clientes por nombre, email o teléfono..."
-            value={searchTerm}
-            onChange={(e) => {
-              setSearchTerm(e.target.value);
-              setPage(0);
-            }}
-            slotProps={{
-              input: {
-                disableUnderline: true,
-                sx: { fontSize: '15px', py: 1 },
-              },
-            }}
-          />
-        </Box>
+        <DataGridSearch
+          searchTerm={searchTerm}
+          onSearchChange={handleSearchChange}
+          searchLabel="Buscar clientes"
+          searchPlaceholder="Buscar clientes por nombre o apellido..."
+        />
 
         {/* Card con tabla de clientes */}
         <Card
@@ -231,202 +184,62 @@ export default function ClientesPage() {
           }}
         >
           <CardContent sx={{ p: 0 }}>
-            {/* Tabla con scroll */}
-            <TableContainer sx={{ overflowX: 'auto' }}>
-              <Table>
-                <TableHead>
-                  <TableRow sx={{ bgcolor: 'rgba(189, 191, 220, 0.15)' }}>
-                    {['Nombre', 'Apellido', 'Email', 'Teléfono', 'Dirección', 'Fecha Nac.', 'Estado', 'Acciones'].map((h, i) => (
-                      <TableCell
-                        key={h}
-                        sx={{
-                          fontWeight: 700,
-                          fontSize: '11px',
-                          textTransform: 'uppercase',
-                          letterSpacing: '0.07em',
-                          color: 'text.secondary',
-                          py: 1.5,
-                          textAlign: i === 7 ? 'center' : 'left',
-                          borderBottom: '2px solid',
-                          borderColor: 'divider',
-                        }}
-                      >
-                        {h}
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {loading && (
-                    <TableRow>
-                      <TableCell colSpan={8} sx={{ textAlign: 'center', py: 4 }}>
-                        <Typography variant="body2" color="text.secondary">
-                          Cargando clientes...
-                        </Typography>
-                      </TableCell>
-                    </TableRow>
-                  )}
-
-                  {!loading && filteredClients.length === 0 && (
-                    <TableRow>
-                      <TableCell colSpan={8} sx={{ textAlign: 'center', py: 4 }}>
-                        <Typography variant="body2" color="text.secondary">
-                          {searchTerm.trim() 
-                            ? 'No se encontraron clientes que coincidan con la búsqueda'
-                            : 'No hay clientes registrados'}
-                        </Typography>
-                      </TableCell>
-                    </TableRow>
-                  )}
-
-                  {!loading &&
-                    paginatedClients.map((client) => (
-                      <TableRow
-                        key={client.id}
-                        sx={{
-                          '&:hover': { bgcolor: 'rgba(189, 191, 220, 0.1)' },
-                          transition: 'background-color 0.15s',
-                        }}
-                      >
-                        <TableCell>
-                          <Typography variant="body1" sx={{ fontWeight: 500 }}>
-                            {client.name}
-                          </Typography>
-                        </TableCell>
-                        <TableCell>
-                          <Typography variant="body1" sx={{ fontWeight: 500 }}>
-                            {client.lastName}
-                          </Typography>
-                        </TableCell>
-                        <TableCell>
-                          <Typography variant="body2" color="text.secondary">
-                            {client.email}
-                          </Typography>
-                        </TableCell>
-                        <TableCell>
-                          <Typography variant="body2" color="text.secondary">
-                            {client.phone}
-                          </Typography>
-                        </TableCell>
-                        <TableCell>
-                          <Typography variant="body2" color="text.secondary">
-                            {client.address || 'N/A'}
-                          </Typography>
-                        </TableCell>
-                        <TableCell>
-                          <Typography variant="body2" color="text.secondary">
-                            {formatBirthDate(client.birthDate)}
-                          </Typography>
-                        </TableCell>
-                        <TableCell>
-                          <Chip
-                            label={client.active ? 'Activo' : 'Inactivo'}
-                            size="small"
-                            sx={{
-                              bgcolor: client.active ? '#dcfce7' : 'rgba(189, 191, 220, 0.25)',
-                              color: client.active ? '#16a34a' : '#8B8DA8',
-                              fontWeight: 700,
-                              fontSize: '11px',
-                              border: 'none',
-                            }}
-                          />
-                        </TableCell>
-                        <TableCell sx={{ textAlign: 'center' }}>
-                          <Box sx={{ display: 'flex', gap: 0.5, justifyContent: 'center' }}>
-                            <IconButton
-                              size="small"
-                              onClick={() => handleOpenEdit(client)}
-                              title="Editar"
-                              sx={{ color: 'text.secondary', borderRadius: 1.5, '&:hover': { color: 'primary.main', bgcolor: 'primary.light' } }}
-                            >
-                              <EditIcon fontSize="small" />
-                            </IconButton>
-                            <IconButton
-                              size="small"
-                              onClick={() => handleOpenDeleteDialog(client)}
-                              title="Eliminar"
-                              sx={{ color: 'text.secondary', borderRadius: 1.5, '&:hover': { color: 'error.main', bgcolor: '#fee2e2' } }}
-                            >
-                              <DeleteIcon fontSize="small" />
-                            </IconButton>
-                          </Box>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                </TableBody>
-              </Table>
-            </TableContainer>
-
-            {/* Paginación */}
-            <Box
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                px: 3,
-                py: 1.5,
-                borderTop: '1px solid',
-                borderColor: 'divider',
-                bgcolor: 'rgba(189, 191, 220, 0.15)',
-              }}
-            >
-              <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                {filteredClients.length > 0
-                  ? `Mostrando ${page * rowsPerPage + 1} a ${Math.min((page + 1) * rowsPerPage, filteredClients.length)} de ${filteredClients.length} clientes`
-                  : 'Sin resultados'}
-              </Typography>
-              {totalPages > 1 && (
-                <Box sx={{ display: 'flex', gap: 0.75, alignItems: 'center' }}>
-                  <IconButton
-                    size="small"
-                    onClick={() => setPage((p) => Math.max(0, p - 1))}
-                    disabled={page === 0}
-                    sx={{
-                      width: 36, height: 36, borderRadius: 1.5,
-                      border: '1px solid', borderColor: 'divider',
-                      bgcolor: 'background.paper',
-                      '&.Mui-disabled': { opacity: 0.4 },
-                    }}
-                  >
-                    <ChevronLeftIcon fontSize="small" />
-                  </IconButton>
-                  {Array.from({ length: totalPages }, (_, i) => (
-                    <IconButton
-                      key={i}
+            <DataGrid<Client>
+              columns={[
+                { id: 'name', label: 'Nombre', render: (client) => <Typography variant="body1" sx={{ fontWeight: 500 }}>{client.name}</Typography> },
+                { id: 'lastName', label: 'Apellido', render: (client) => <Typography variant="body1" sx={{ fontWeight: 500 }}>{client.lastName}</Typography> },
+                { id: 'email', label: 'Email', render: (client) => <Typography variant="body2" color="text.secondary">{client.email}</Typography> },
+                { id: 'phone', label: 'Teléfono', render: (client) => <Typography variant="body2" color="text.secondary">{client.phone}</Typography> },
+                { id: 'address', label: 'Dirección', render: (client) => <Typography variant="body2" color="text.secondary">{client.address || 'N/A'}</Typography> },
+                { id: 'birthDate', label: 'Fecha Nac.', render: (client) => <Typography variant="body2" color="text.secondary">{formatBirthDate(client.birthDate)}</Typography> },
+                {
+                  id: 'active',
+                  label: 'Estado',
+                  render: (client) => (
+                    <Chip
+                      label={client.active ? 'Activo' : 'Inactivo'}
                       size="small"
-                      onClick={() => setPage(i)}
                       sx={{
-                        width: 36, height: 36, borderRadius: 1.5,
-                        border: '1px solid',
-                        borderColor: page === i ? 'primary.main' : 'divider',
-                        bgcolor: page === i ? 'primary.main' : 'background.paper',
-                        color: page === i ? 'white' : 'text.secondary',
-                        fontWeight: page === i ? 700 : 400,
-                        fontSize: '14px',
-                        '&:hover': {
-                          bgcolor: page === i ? 'primary.dark' : '#f1f5f9',
-                        },
+                        bgcolor: client.active ? '#dcfce7' : 'rgba(189, 191, 220, 0.25)',
+                        color: client.active ? '#16a34a' : '#8B8DA8',
+                        fontWeight: 700,
+                        fontSize: '11px',
+                        border: 'none',
                       }}
-                    >
-                      {i + 1}
-                    </IconButton>
-                  ))}
-                  <IconButton
-                    size="small"
-                    onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
-                    disabled={page >= totalPages - 1}
-                    sx={{
-                      width: 36, height: 36, borderRadius: 1.5,
-                      border: '1px solid', borderColor: 'divider',
-                      bgcolor: 'background.paper',
-                      '&.Mui-disabled': { opacity: 0.4 },
-                    }}
-                  >
-                    <ChevronRightIcon fontSize="small" />
-                  </IconButton>
-                </Box>
-              )}
-            </Box>
+                    />
+                  ),
+                },
+                {
+                  id: 'actions',
+                  label: 'Acciones',
+                  align: 'center',
+                  render: (client) => (
+                    <Box sx={{ display: 'flex', gap: 0.5, justifyContent: 'center' }}>
+                      <IconButton size="small" onClick={() => handleOpenEdit(client)} title="Editar">
+                        <EditIcon fontSize="small" />
+                      </IconButton>
+                      <IconButton size="small" onClick={() => handleOpenDeleteDialog(client)} title="Eliminar">
+                        <DeleteIcon fontSize="small" />
+                      </IconButton>
+                    </Box>
+                  ),
+                },
+              ]}
+              rows={clients}
+              getRowId={(client) => client.id}
+              page={page}
+              pageSize={pageSize}
+              totalCount={totalCount}
+              onPageChange={setPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setPage(1);
+              }}
+              loading={loading}
+              error={error}
+              emptyMessage={searchTerm ? 'No se encontraron clientes que coincidan con la búsqueda' : 'No hay clientes registrados'}
+              loadingMessage="Cargando clientes..."
+            />
           </CardContent>
         </Card>
       </Container>

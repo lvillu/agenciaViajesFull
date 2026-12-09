@@ -17,28 +17,28 @@ public class GetPaymentsListHandlerTests
     }
 
     [Fact]
-    public async Task Handle_WithoutSaleId_UsesGetAll()
+    public async Task Handle_WithoutSaleId_UsesPagedQuery()
     {
-        _paymentRepository.GetAllAsync(Arg.Any<CancellationToken>()).Returns([]);
+        _paymentRepository.GetPageAsync(null, 1, 25, null, Arg.Any<CancellationToken>())
+            .Returns(new agenciaViajes.Application.Domain.Shared.PagedResult<PaymentEntity>([], 1, 25, 0));
 
         var result = await _handler.Handle(new GetPaymentsListQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        result.Data!.Should().BeEmpty();
-        await _paymentRepository.Received(1).GetAllAsync(Arg.Any<CancellationToken>());
-        await _paymentRepository.DidNotReceive().GetBySaleIdAsync(Arg.Any<int>(), Arg.Any<CancellationToken>());
+        result.Data!.Items.Should().BeEmpty();
+        await _paymentRepository.Received(1).GetPageAsync(null, 1, 25, null, Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Handle_WithSaleId_UsesGetBySaleId()
+    public async Task Handle_WithSaleId_UsesPagedSaleFilter()
     {
-        _paymentRepository.GetBySaleIdAsync(5, Arg.Any<CancellationToken>()).Returns([]);
+        _paymentRepository.GetPageAsync(5, 1, 25, null, Arg.Any<CancellationToken>())
+            .Returns(new agenciaViajes.Application.Domain.Shared.PagedResult<PaymentEntity>([], 1, 25, 0));
 
         var result = await _handler.Handle(new GetPaymentsListQuery(5), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        await _paymentRepository.Received(1).GetBySaleIdAsync(5, Arg.Any<CancellationToken>());
-        await _paymentRepository.DidNotReceive().GetAllAsync(Arg.Any<CancellationToken>());
+        await _paymentRepository.Received(1).GetPageAsync(5, 1, 25, null, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -64,18 +64,25 @@ public class GetPaymentsListHandlerTests
                 Amount = 800m, Sale = null
             }
         };
-        _paymentRepository.GetAllAsync(Arg.Any<CancellationToken>()).Returns(payments);
+        _paymentRepository.GetPageAsync(null, 1, 25, null, Arg.Any<CancellationToken>())
+            .Returns(new agenciaViajes.Application.Domain.Shared.PagedResult<PaymentEntity>(payments, 1, 25, 2));
+        _paymentRepository.GetFirstFolioBySaleIdsAsync(
+            Arg.Any<IReadOnlyCollection<int>>(),
+            Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<int, int> { [3] = 10, [4] = 11 });
 
         var result = await _handler.Handle(new GetPaymentsListQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        result.Data.Should().HaveCount(2);
-        result.Data![0].Id.Should().Be(1);
-        result.Data[0].FolioNumber.Should().Be(10);
-        result.Data[0].SaleReservationNumber.Should().Be("RES-100");
-        result.Data[0].ClientName.Should().Be("Ana Ruiz");
-        result.Data[1].Id.Should().Be(2);
-        result.Data[1].SaleReservationNumber.Should().BeNull();
-        result.Data[1].ClientName.Should().BeNull();
+        result.Data!.Items.Should().HaveCount(2);
+        result.Data.Items[0].Id.Should().Be(1);
+        result.Data.Items[0].FolioNumber.Should().Be(10);
+        result.Data.Items[0].IsFirstPayment.Should().BeTrue();
+        result.Data.Items[0].SaleReservationNumber.Should().Be("RES-100");
+        result.Data.Items[0].ClientName.Should().Be("Ana Ruiz");
+        result.Data.Items[1].Id.Should().Be(2);
+        result.Data.Items[1].IsFirstPayment.Should().BeTrue();
+        result.Data.Items[1].SaleReservationNumber.Should().BeNull();
+        result.Data.Items[1].ClientName.Should().BeNull();
     }
 }

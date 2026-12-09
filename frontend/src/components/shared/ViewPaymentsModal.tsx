@@ -5,22 +5,13 @@
 
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import {
   Dialog,
   DialogContent,
   DialogActions,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  Paper,
   Typography,
   Box,
-  CircularProgress,
-  Alert,
   IconButton,
   Tooltip,
 } from '@mui/material';
@@ -28,8 +19,8 @@ import { Button } from '@/components/ui/Button';
 import { Payment } from '@/types/payment';
 import { Sale } from '@/types/sale';
 import { formatCurrency } from '@/lib/formatCurrency';
-import { getFirstPaymentId } from '@/lib/paymentOrder';
 import { PaymentReceiptModal } from './PaymentReceiptModal';
+import { DataGrid } from '@/components/ui/DataGrid';
 
 interface ViewPaymentsModalProps {
   open: boolean;
@@ -37,6 +28,13 @@ interface ViewPaymentsModalProps {
   payments: Payment[];
   loading?: boolean;
   error?: string | null;
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  onPageChange: (page: number) => void;
+  onPageSizeChange: (pageSize: number) => void;
+  searchTerm: string;
+  onSearchChange: (searchTerm: string) => void;
   isDollar: boolean;
   totalAmount: number;
   sale: Sale;
@@ -48,19 +46,22 @@ export const ViewPaymentsModal: React.FC<ViewPaymentsModalProps> = ({
   payments,
   loading = false,
   error = null,
+  totalCount,
+  page,
+  pageSize,
+  onPageChange,
+  onPageSizeChange,
+  searchTerm,
+  onSearchChange,
   isDollar,
   totalAmount,
   sale,
 }) => {
   const [receiptPayment, setReceiptPayment] = useState<Payment | null>(null);
-  const totalPaid = payments.reduce((sum, payment) => sum + payment.amount, 0);
-  const balance = totalAmount - totalPaid;
+  const totalPaid = sale.totalPaid ?? payments.reduce((sum, payment) => sum + payment.amount, 0);
+  const balance = sale.remainingBalance ?? totalAmount - totalPaid;
   const paidPercent = totalAmount > 0 ? Math.round((totalPaid / totalAmount) * 100) : 0;
   const pendingPercent = 100 - paidPercent;
-
-  // El primer pago de la reserva es el único que se etiqueta como ANTICIPO
-  // en el comprobante; los siguientes se etiquetan como PAGO.
-  const firstPaymentId = useMemo(() => getFirstPaymentId(payments), [payments]);
 
   const formatDate = (dateString: string) => {
     if (!dateString) return '—';
@@ -337,190 +338,63 @@ export const ViewPaymentsModal: React.FC<ViewPaymentsModalProps> = ({
               }}
             >
               <Typography sx={{ fontSize: '0.7rem', fontWeight: 700, color: '#8B8DA8' }}>
-                {payments.length} {payments.length === 1 ? 'Movimiento' : 'Movimientos'}
+                {totalCount} {totalCount === 1 ? 'Movimiento' : 'Movimientos'}
               </Typography>
             </Box>
           )}
         </Box>
 
-        {/* Estado de carga */}
-        {loading && (
-          <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-            <CircularProgress sx={{ color: 'primary.main' }} />
-          </Box>
-        )}
-
-        {error && (
-          <Alert severity="error" sx={{ mb: 2 }}>
-            {error}
-          </Alert>
-        )}
-
-        {!loading && !error && payments.length === 0 && (
-          <Alert severity="info">No hay pagos registrados para esta venta</Alert>
-        )}
-
-        {!loading && !error && payments.length > 0 && (
-          <TableContainer
-            component={Paper}
-            elevation={0}
-            sx={{ border: '1px solid #D8DAEA', borderRadius: '12px', overflowX: 'auto' }}
-          >
-            <Table sx={{ minWidth: 600 }}>
-              <TableHead>
-                <TableRow sx={{ bgcolor: 'rgba(189, 191, 220, 0.15)' }}>
-                  <TableCell
-                    sx={{
-                      fontWeight: 700,
-                      fontSize: '0.7rem',
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.07em',
-                      color: '#8B8DA8',
-                      borderBottom: '1px solid #D8DAEA',
-                      py: 2,
-                    }}
-                  >
-                    Fecha de Pago
-                  </TableCell>
-                  <TableCell
-                    sx={{
-                      fontWeight: 700,
-                      fontSize: '0.7rem',
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.07em',
-                      color: '#8B8DA8',
-                      borderBottom: '1px solid #D8DAEA',
-                      py: 2,
-                    }}
-                  >
-                    {isDollar ? 'Monto en USD' : 'Monto'}
-                  </TableCell>
-                  {isDollar && (
-                    <>
-                      <TableCell
-                        sx={{
-                          fontWeight: 700,
-                          fontSize: '0.7rem',
-                          textTransform: 'uppercase',
-                          letterSpacing: '0.07em',
-                          color: '#475569',
-                          borderBottom: '1px solid #e2e8f0',
-                          py: 2,
-                        }}
-                      >
-                        Tipo de Cambio
-                      </TableCell>
-                      <TableCell
-                        sx={{
-                          fontWeight: 700,
-                          fontSize: '0.7rem',
-                          textTransform: 'uppercase',
-                          letterSpacing: '0.07em',
-                          color: '#475569',
-                          borderBottom: '1px solid #e2e8f0',
-                          py: 2,
-                        }}
-                      >
-                        Equivalente en MXN
-                      </TableCell>
-                    </>
-                  )}
-                  <TableCell
-                    sx={{
-                      fontWeight: 700,
-                      fontSize: '0.7rem',
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.07em',
-                      color: '#8B8DA8',
-                      borderBottom: '1px solid #D8DAEA',
-                      py: 2,
-                    }}
-                  >
-                    Notas
-                  </TableCell>
-                  <TableCell
-                    sx={{
-                      fontWeight: 700,
-                      fontSize: '0.7rem',
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.07em',
-                      color: '#8B8DA8',
-                      borderBottom: '1px solid #D8DAEA',
-                      py: 2,
-                      textAlign: 'center',
-                    }}
-                  >
-                    Comprobante
-                  </TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {payments.map((payment) => (
-                  <TableRow
-                    key={payment.id}
-                    sx={{ '&:hover': { bgcolor: 'rgba(189, 191, 220, 0.1)' }, '&:last-child td': { border: 0 } }}
-                  >
-                    <TableCell sx={{ py: 2.5, borderBottom: '1px solid #f1f5f9' }}>
-                      <Typography sx={{ fontSize: '0.875rem', fontWeight: 600, color: '#525252' }}>
-                        {formatDate(payment.paymentDate)}
-                      </Typography>
-                      <Typography sx={{ fontSize: '0.7rem', color: '#ADB0C8', mt: 0.25 }}>
-                        ID: PAY-{payment.id}
-                      </Typography>
-                    </TableCell>
-                    <TableCell sx={{ py: 2.5, borderBottom: '1px solid #f1f5f9' }}>
-                      <Typography sx={{ fontSize: '0.875rem', fontWeight: 700, color: '#5BA9B3' }}>
-                        {formatCurrency(payment.amount, isDollar)}
-                      </Typography>
-                    </TableCell>
-                    {isDollar && (
-                      <>
-                        <TableCell sx={{ py: 2.5, borderBottom: '1px solid #f1f5f9' }}>
-                          <Typography sx={{ fontSize: '0.875rem', color: '#525252' }}>
-                            {payment.exchangeRate ? `$${payment.exchangeRate.toFixed(2)}` : '-'}
-                          </Typography>
-                        </TableCell>
-                        <TableCell sx={{ py: 2.5, borderBottom: '1px solid #f1f5f9' }}>
-                          <Typography sx={{ fontSize: '0.875rem', color: '#334155' }}>
-                            {payment.amountMXN ? formatCurrency(payment.amountMXN, false) : '-'}
-                          </Typography>
-                        </TableCell>
-                      </>
-                    )}
-                    <TableCell sx={{ py: 2.5, borderBottom: '1px solid #f1f5f9' }}>
-                      <Typography
-                        sx={{
-                          fontSize: '0.875rem',
-                          color: payment.notes ? '#8B8DA8' : '#ADB0C8',
-                          maxWidth: 260,
-                          lineHeight: 1.5,
-                        }}
-                      >
-                        {payment.notes || 'Sin notas'}
-                      </Typography>
-                    </TableCell>
-                    <TableCell sx={{ py: 2.5, borderBottom: '1px solid #f1f5f9', textAlign: 'center' }}>
-                      <Tooltip title="Ver comprobante">
-                        <IconButton
-                          size="small"
-                          onClick={() => setReceiptPayment(payment)}
-                          sx={{
-                            color: '#5BA9B3',
-                            '&:hover': { bgcolor: 'rgba(91,169,179,0.08)' },
-                          }}
-                        >
-                          <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>
-                            receipt_long
-                          </span>
-                        </IconButton>
-                      </Tooltip>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </TableContainer>
-        )}
+        <DataGrid
+          columns={[
+            {
+              id: 'paymentDate',
+              label: 'Fecha de Pago',
+              render: (payment) => (
+                <>
+                  <Typography sx={{ fontSize: '0.875rem', fontWeight: 600, color: '#525252' }}>
+                    {formatDate(payment.paymentDate)}
+                  </Typography>
+                  <Typography sx={{ fontSize: '0.7rem', color: '#ADB0C8', mt: 0.25 }}>
+                    ID: PAY-{payment.id}
+                  </Typography>
+                </>
+              ),
+            },
+            { id: 'amount', label: isDollar ? 'Monto en USD' : 'Monto', render: (payment) => <Typography sx={{ fontSize: '0.875rem', fontWeight: 700, color: '#5BA9B3' }}>{formatCurrency(payment.amount, isDollar)}</Typography> },
+            ...(isDollar ? [
+              { id: 'exchangeRate', label: 'Tipo de Cambio', render: (payment: Payment) => payment.exchangeRate ? `$${payment.exchangeRate.toFixed(2)}` : '-' },
+              { id: 'amountMXN', label: 'Equivalente en MXN', render: (payment: Payment) => payment.amountMXN ? formatCurrency(payment.amountMXN, false) : '-' },
+            ] : []),
+            { id: 'notes', label: 'Notas', render: (payment) => <Typography sx={{ fontSize: '0.875rem', color: payment.notes ? '#8B8DA8' : '#ADB0C8', maxWidth: 260, lineHeight: 1.5 }}>{payment.notes || 'Sin notas'}</Typography> },
+            {
+              id: 'receipt',
+              label: 'Comprobante',
+              align: 'center',
+              render: (payment) => (
+                <Tooltip title="Ver comprobante">
+                  <IconButton size="small" onClick={() => setReceiptPayment(payment)} sx={{ color: '#5BA9B3' }}>
+                    <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>receipt_long</span>
+                  </IconButton>
+                </Tooltip>
+              ),
+            },
+          ]}
+          rows={payments}
+          getRowId={(payment) => payment.id}
+          page={page}
+          pageSize={pageSize}
+          totalCount={totalCount}
+          onPageChange={onPageChange}
+          onPageSizeChange={onPageSizeChange}
+          loading={loading}
+          error={error}
+          emptyMessage="No hay pagos registrados para esta venta"
+          loadingMessage="Cargando pagos..."
+          minWidth={600}
+          searchTerm={searchTerm}
+          onSearchChange={onSearchChange}
+          searchPlaceholder="Buscar por folio, cliente, reserva o nota..."
+        />
       </DialogContent>
 
       <DialogActions
@@ -546,7 +420,7 @@ export const ViewPaymentsModal: React.FC<ViewPaymentsModalProps> = ({
         onClose={() => setReceiptPayment(null)}
         payment={receiptPayment}
         sale={sale}
-        isFirstPayment={receiptPayment.id === firstPaymentId}
+        isFirstPayment={receiptPayment.isFirstPayment ?? false}
       />
     )}
     </>

@@ -26,10 +26,17 @@ const buildProvider = (id: number) => ({
   active: true,
 });
 
+const buildPage = (items: ReturnType<typeof buildProvider>[]) => ({
+  items,
+  page: 1,
+  pageSize: 25,
+  totalCount: items.length,
+});
+
 describe('useProviders', () => {
   beforeEach(() => {
     Object.values(mocked).forEach((fn) => fn.mockReset());
-    mocked.getAll.mockResolvedValue([buildProvider(1), buildProvider(2)]);
+    mocked.getAll.mockResolvedValue(buildPage([buildProvider(1), buildProvider(2)]));
   });
 
   it('carga proveedores al montar', async () => {
@@ -39,7 +46,12 @@ describe('useProviders', () => {
 
     expect(result.current.providers).toHaveLength(2);
     expect(result.current.error).toBeNull();
-    expect(mocked.getAll).toHaveBeenCalledWith(false);
+    expect(mocked.getAll).toHaveBeenCalledWith({
+      page: 1,
+      pageSize: 25,
+      searchTerm: '',
+      includeInactive: false,
+    });
   });
 
   it('createProvider agrega a la lista y lo retorna', async () => {
@@ -48,6 +60,7 @@ describe('useProviders', () => {
 
     const nuevo = buildProvider(3);
     mocked.create.mockResolvedValue(nuevo);
+    mocked.getAll.mockResolvedValue(buildPage([buildProvider(1), buildProvider(2), nuevo]));
 
     let creado: unknown;
     await act(async () => {
@@ -63,6 +76,7 @@ describe('useProviders', () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
 
     mocked.update.mockResolvedValue({ ...buildProvider(1), name: 'Actualizado' });
+    mocked.getAll.mockResolvedValue(buildPage([{ ...buildProvider(1), name: 'Actualizado' }, buildProvider(2)]));
 
     let actualizado: unknown;
     await act(async () => {
@@ -78,6 +92,7 @@ describe('useProviders', () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
 
     mocked.delete.mockResolvedValue(undefined);
+    mocked.getAll.mockResolvedValue(buildPage([buildProvider(1)]));
 
     let ok = false;
     await act(async () => {

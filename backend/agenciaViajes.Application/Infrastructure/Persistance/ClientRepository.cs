@@ -1,5 +1,6 @@
 using agenciaViajes.Application.Domain.Entities;
 using agenciaViajes.Application.Domain.Repositories;
+using agenciaViajes.Application.Domain.Shared;
 using agenciaViajes.Application.Infrastructure.Context;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,19 +15,40 @@ namespace agenciaViajes.Application.Infrastructure.Persistance
             _context = context;
         }
 
-        public async Task<List<Client>> GetAllAsync(bool includeInactive = false, CancellationToken cancellationToken = default)
+        public async Task<PagedResult<Client>> GetPageAsync(
+            bool includeInactive,
+            int page,
+            int pageSize,
+            string? searchTerm,
+            CancellationToken cancellationToken = default)
         {
-            var query = _context.Clients.AsQueryable();
+            var pagination = PaginationParameters.Normalize(page, pageSize);
+            var query = _context.Clients.AsNoTracking().AsQueryable();
 
             if (!includeInactive)
             {
                 query = query.Where(c => c.Active);
             }
 
-            return await query
+            if (!string.IsNullOrWhiteSpace(searchTerm))
+            {
+                var pattern = $"%{searchTerm.Trim()}%";
+                query = query.Where(c =>
+                    EF.Functions.ILike(c.Name, pattern)
+                    || EF.Functions.ILike(c.LastName, pattern)
+                    || EF.Functions.ILike(c.Name + " " + c.LastName, pattern));
+            }
+
+            var totalCount = await query.CountAsync(cancellationToken);
+            var items = await query
                 .OrderBy(c => c.LastName)
                 .ThenBy(c => c.Name)
+                .ThenBy(c => c.Id)
+                .Skip(pagination.Offset)
+                .Take(pagination.PageSize)
                 .ToListAsync(cancellationToken);
+
+            return new PagedResult<Client>(items, pagination.Page, pagination.PageSize, totalCount);
         }
 
         public async Task<Client?> GetByIdAsync(int id, CancellationToken cancellationToken = default)

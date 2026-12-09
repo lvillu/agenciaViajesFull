@@ -5,7 +5,7 @@
 
 'use client';
 
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Box,
   Card,
@@ -16,12 +16,6 @@ import {
   DialogTitle,
   DialogContent,
   IconButton,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
   Skeleton,
   Alert,
   Tooltip,
@@ -32,6 +26,9 @@ import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import CloseIcon from '@mui/icons-material/Close';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import { DashboardCardsResponse, DashboardSaleItem } from '@/types/dashboard';
+import { dashboardService } from '@/services/dashboardService';
+import { DEFAULT_PAGE_SIZE, PagedResponse } from '@/types/api';
+import { DataGrid } from '@/components/ui/DataGrid';
 
 interface DashboardCardsProps {
   data: DashboardCardsResponse | null;
@@ -70,11 +67,53 @@ const CardSkeleton: React.FC = () => (
 interface SalesDetailModalProps {
   open: boolean;
   title: string;
-  sales: DashboardSaleItem[];
+  loadSales: (request: { page: number; pageSize: number; searchTerm?: string }) => Promise<PagedResponse<DashboardSaleItem>>;
   onClose: () => void;
 }
 
-const SalesDetailModal: React.FC<SalesDetailModalProps> = ({ open, title, sales, onClose }) => (
+const SalesDetailModal: React.FC<SalesDetailModalProps> = ({ open, title, loadSales, onClose }) => {
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [result, setResult] = useState<PagedResponse<DashboardSaleItem>>({
+    items: [],
+    page: 1,
+    pageSize: DEFAULT_PAGE_SIZE,
+    totalCount: 0,
+  });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSearchChange = useCallback((value: string) => {
+    setPage(1);
+    setSearchTerm(value);
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+
+    let active = true;
+    // The effect coordinates visible loading/error state with the network request.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setLoading(true);
+    setError(null);
+    loadSales({ page, pageSize, searchTerm: searchTerm || undefined })
+      .then((response) => {
+        if (active) setResult(response);
+      })
+      .catch((err: unknown) => {
+        if (active) setError(err instanceof Error ? err.message : 'Error al cargar reservas');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [loadSales, open, page, pageSize, searchTerm]);
+
+  return (
   <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
     <DialogTitle
       sx={{
@@ -93,64 +132,57 @@ const SalesDetailModal: React.FC<SalesDetailModalProps> = ({ open, title, sales,
       </IconButton>
     </DialogTitle>
     <DialogContent sx={{ p: 0 }}>
-      {sales.length === 0 ? (
-        <Box sx={{ p: 4, textAlign: 'center' }}>
-          <Typography variant="body2" color="text.secondary">
-            No hay reservas para mostrar.
-          </Typography>
-        </Box>
-      ) : (
-        <TableContainer>
-          <Table size="small">
-            <TableHead>
-              <TableRow sx={{ bgcolor: 'rgba(189,191,220,0.18)' }}>
-                {['Cliente', 'Proveedor', '# Reserva', 'Total', 'Saldo', 'Fecha límite', 'Viaje'].map((h) => (
-                  <TableCell
-                    key={h}
-                    sx={{ fontWeight: 600, fontSize: '12px', color: 'text.secondary', py: 1.5 }}
-                  >
-                    {h}
-                  </TableCell>
-                ))}
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {sales.map((s) => (
-                <TableRow
-                  key={s.id}
-                  sx={{ '&:hover': { bgcolor: 'rgba(91,169,179,0.04)' }, transition: 'background 0.15s' }}
-                >
-                  <TableCell sx={{ fontSize: '13px', fontWeight: 500 }}>{s.clientName || '—'}</TableCell>
-                  <TableCell sx={{ fontSize: '13px' }}>{s.providerName || '—'}</TableCell>
-                  <TableCell sx={{ fontSize: '13px' }}>
-                    <Chip
-                      label={s.reservationNumber || 'Sin #'}
-                      size="small"
-                      sx={{ bgcolor: 'rgba(99,102,241,0.1)', color: '#6366f1', fontWeight: 600, fontSize: '11px' }}
-                    />
-                  </TableCell>
-                  <TableCell sx={{ fontSize: '13px' }}>
-                    {formatCurrency(s.totalAmount, s.isDollar)}
-                    {s.isDollar && (
-                      <Typography component="span" sx={{ fontSize: '10px', color: 'text.secondary', ml: 0.5 }}>
-                        USD
-                      </Typography>
-                    )}
-                  </TableCell>
-                  <TableCell sx={{ fontSize: '13px', color: '#dc2626', fontWeight: 600 }}>
-                    {formatCurrency(s.remainingBalance, s.isDollar)}
-                  </TableCell>
-                  <TableCell sx={{ fontSize: '13px' }}>{formatDate(s.finalPaymentDueDate)}</TableCell>
-                  <TableCell sx={{ fontSize: '13px' }}>{formatDate(s.travelDate)}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
-      )}
+      <DataGrid
+        columns={[
+          { id: 'client', label: 'Cliente', render: (sale) => sale.clientName || '—' },
+          { id: 'provider', label: 'Proveedor', render: (sale) => sale.providerName || '—' },
+          {
+            id: 'reservationNumber',
+            label: '# Reserva',
+            render: (sale) => (
+              <Chip
+                label={sale.reservationNumber || 'Sin #'}
+                size="small"
+                sx={{ bgcolor: 'rgba(99,102,241,0.1)', color: '#6366f1', fontWeight: 600, fontSize: '11px' }}
+              />
+            ),
+          },
+          {
+            id: 'totalAmount',
+            label: 'Total',
+            align: 'right',
+            render: (sale) => formatCurrency(sale.totalAmount, sale.isDollar),
+          },
+          {
+            id: 'remainingBalance',
+            label: 'Saldo',
+            align: 'right',
+            render: (sale) => formatCurrency(sale.remainingBalance, sale.isDollar),
+          },
+          { id: 'finalPaymentDueDate', label: 'Fecha límite', render: (sale) => formatDate(sale.finalPaymentDueDate) },
+          { id: 'travelDate', label: 'Viaje', render: (sale) => formatDate(sale.travelDate) },
+        ]}
+        rows={result.items}
+        getRowId={(sale) => sale.id}
+        page={page}
+        pageSize={pageSize}
+        totalCount={result.totalCount}
+        onPageChange={setPage}
+        onPageSizeChange={(size) => {
+          setPageSize(size);
+          setPage(1);
+        }}
+        loading={loading}
+        error={error}
+        emptyMessage="No hay reservas para mostrar."
+        searchTerm={searchTerm}
+        onSearchChange={handleSearchChange}
+        searchPlaceholder="Buscar por cliente, proveedor o reserva..."
+      />
     </DialogContent>
   </Dialog>
-);
+  );
+};
 
 // ─── Card individual ─────────────────────────────────────────────────────────
 interface StatCardProps {
@@ -309,13 +341,13 @@ export const DashboardCards: React.FC<DashboardCardsProps> = ({ data, loading, e
       <SalesDetailModal
         open={pendingModalOpen}
         title="Reservas por liquidar — Mes en curso"
-        sales={data.pendingSettlementSales}
+        loadSales={dashboardService.getPendingSettlementSales}
         onClose={() => setPendingModalOpen(false)}
       />
       <SalesDetailModal
         open={cancellationModalOpen}
         title="Reservas próximas a cancelarse (< 5 días)"
-        sales={data.nearCancellationSales}
+        loadSales={dashboardService.getNearCancellationSales}
         onClose={() => setCancellationModalOpen(false)}
       />
     </>

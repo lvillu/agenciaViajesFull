@@ -4,7 +4,7 @@
  */
 
 import { apiClient } from './apiClient';
-import { ApiResponse } from '@/types/api';
+import { ApiResponse, PageRequest, PagedResponse } from '@/types/api';
 import { Client, CreateClientRequest, UpdateClientRequest } from '@/types/client';
 import { CLIENT_ENDPOINTS } from '@/lib/constants';
 
@@ -12,11 +12,11 @@ export const clientService = {
   /**
    * Obtiene la lista de todos los clientes
    */
-  async getAll(includeInactive: boolean = false): Promise<Client[]> {
-    const response = await apiClient.get<ApiResponse<Client[]>>(
+  async getAll(request: PageRequest & { includeInactive?: boolean } = {}): Promise<PagedResponse<Client>> {
+    const response = await apiClient.get<ApiResponse<PagedResponse<Client>>>(
       CLIENT_ENDPOINTS.LIST,
       {
-        params: { includeInactive },
+        params: { ...request, includeInactive: request.includeInactive ?? false },
       }
     );
 

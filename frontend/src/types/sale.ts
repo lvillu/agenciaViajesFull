@@ -14,6 +14,20 @@ export interface SaleProviderItem {
   reservationNumber?: string;
 }
 
+export type SaleDisplayStatus =
+  | 'Pendiente'
+  | 'Pago Parcial'
+  | 'Liquidado'
+  | 'Cancelada'
+  | 'Por Cancelar';
+
+export interface SaleListFilters {
+  travelDateFrom?: string;
+  travelDateTo?: string;
+  providerId?: number;
+  status?: SaleDisplayStatus;
+}
+
 export interface Sale {
   id: number;
   clientId: number;
@@ -31,6 +45,7 @@ export interface Sale {
   travelDate: string; // ISO date string (YYYY-MM-DD)
   returnDate?: string; // ISO date string (YYYY-MM-DD)
   status?: string;
+  displayStatus?: SaleDisplayStatus;
   active: boolean;
   totalPaid?: number; // Calculado por el backend
   remainingBalance?: number; // Calculado por el backend

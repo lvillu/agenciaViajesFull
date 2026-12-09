@@ -5,13 +5,12 @@
 
 'use client';
 
-import React, { useState, useEffect, useMemo, useRef, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback, Suspense } from 'react';
 import {
   Box,
   Typography,
   Alert,
   CircularProgress,
-  MenuItem,
   FormControlLabel,
   FormHelperText,
   Checkbox,
@@ -32,9 +31,12 @@ import { Input } from '@/components/ui/Input';
 import { DateInput } from '@/components/ui/DateInput';
 import { ClientFormModal } from '@/components/shared/ClientFormModal';
 import { ProviderFormModal } from '@/components/shared/ProviderFormModal';
+import { PagedAutocomplete } from '@/components/shared/PagedAutocomplete';
 import { PendingFieldsModal } from '@/components/shared/PendingFieldsModal';
 import { SaleProvidersField } from '@/components/features/sale/SaleProvidersField';
 import { saleService } from '@/services/saleService';
+import { clientService } from '@/services/clientService';
+import { providerService } from '@/services/providerService';
 import { useClients } from '@/hooks/useClients';
 import { useProviders } from '@/hooks/useProviders';
 import { useAlert } from '@/hooks/useAlert';
@@ -54,6 +56,7 @@ import {
   type SaleProviderItem,
 } from '@/types/sale';
 import { ClientFormData, ProviderFormData } from '@/lib/validationSchemas';
+import { Provider } from '@/types/provider';
 
 function SaleFormContent({ saleId: saleIdProp }: { saleId: string | null }) {
   const router = useRouter();
@@ -68,9 +71,10 @@ function SaleFormContent({ saleId: saleIdProp }: { saleId: string | null }) {
   const [pendingModalOpen, setPendingModalOpen] = useState(false);
   const [pendingFields, setPendingFields] = useState<PendingField[]>([]);
   const [isLiquidationOverdue, setIsLiquidationOverdue] = useState(false);
+  const [selectedProviders, setSelectedProviders] = useState<Provider[]>([]);
 
-  const { clients, createClient, loading: clientsLoading } = useClients();
-  const { providers, createProvider, loading: providersLoading } = useProviders();
+  const { createClient, loading: clientsLoading } = useClients({ enabled: false });
+  const { createProvider, loading: providersLoading } = useProviders({ enabled: false });
   const { showSuccess, showError } = useAlert();
 
   const {
@@ -129,8 +133,16 @@ function SaleFormContent({ saleId: saleIdProp }: { saleId: string | null }) {
   const firstProvider = useMemo(() => {
     const firstItem = (providersValue ?? []).find((p) => p.providerId > 0);
     if (!firstItem) return null;
-    return providers.find((p) => p.id === firstItem.providerId) ?? null;
-  }, [providersValue, providers]);
+    return selectedProviders.find((p) => p.id === firstItem.providerId) ?? null;
+  }, [providersValue, selectedProviders]);
+
+  const rememberProvider = useCallback((provider: Provider | null) => {
+    if (!provider) return;
+    setSelectedProviders((current) => [
+      ...current.filter((item) => item.id !== provider.id),
+      provider,
+    ]);
+  }, []);
 
   // Auto-precargar % de ganancia cuando cambia el primer proveedor (solo creación,
   // para no pisar ediciones manuales del usuario en re-renders).
@@ -151,12 +163,15 @@ function SaleFormContent({ saleId: saleIdProp }: { saleId: string | null }) {
       setLoadingSale(true);
       saleService
         .getById(Number(saleId))
-        .then((sale) => {
+        .then(async (sale) => {
           setValue('clientId', sale.clientId);
-          setValue('providers', sale.providers?.length
+          const saleProviders = sale.providers?.length
             ? sale.providers.map(p => ({ providerId: p.providerId, reservationNumber: p.reservationNumber || '' }))
-            : [{ providerId: sale.providerId || 0, reservationNumber: sale.reservationNumber || '' }]
-          );
+            : [{ providerId: sale.providerId || 0, reservationNumber: sale.reservationNumber || '' }];
+          setValue('providers', saleProviders);
+          const providerIds = [...new Set(saleProviders.map((provider) => provider.providerId).filter((id) => id > 0))];
+          const providerDetails = await Promise.all(providerIds.map((id) => providerService.getById(id)));
+          setSelectedProviders(providerDetails);
           setValue('description', sale.description || '');
           setValue('totalAmount', sale.totalAmount);
           setValue('isDollar', sale.isDollar);
@@ -275,6 +290,10 @@ function SaleFormContent({ saleId: saleIdProp }: { saleId: string | null }) {
       if (newProvider) {
         handleCloseProviderModal();
         const current = (getValues('providers') ?? []).filter((p) => p.providerId > 0);
+        setSelectedProviders((providers) => [
+          ...providers.filter((provider) => provider.id !== newProvider.id),
+          newProvider,
+        ]);
         setValue('providers', [
           ...current,
           { providerId: newProvider.id, reservationNumber: '' },
@@ -418,21 +437,16 @@ function SaleFormContent({ saleId: saleIdProp }: { saleId: string | null }) {
                         name="clientId"
                         control={control}
                         render={({ field }) => (
-                          <Input
-                            {...field}
-                            select
+                          <PagedAutocomplete
                             label="Seleccionar Cliente"
+                            valueId={Number(field.value) || 0}
+                            fetchPage={clientService.getAll}
+                            fetchById={clientService.getById}
+                            getOptionLabel={(client) => `${client.name} ${client.lastName}${client.email ? ` (${client.email})` : ''}`}
+                            onChange={(client) => field.onChange(client?.id ?? 0)}
                             error={!!errors.clientId}
                             helperText={errors.clientId?.message}
-                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => field.onChange(Number(e.target.value))}
-                          >
-                            <MenuItem value={0}>Buscar un cliente...</MenuItem>
-                            {clients.map((client) => (
-                              <MenuItem key={client.id} value={client.id}>
-                                {client.name} {client.lastName}{client.email ? ` (${client.email})` : ''}
-                              </MenuItem>
-                            ))}
-                          </Input>
+                          />
                         )}
                       />
                     </Box>
@@ -479,10 +493,11 @@ function SaleFormContent({ saleId: saleIdProp }: { saleId: string | null }) {
                         <SaleProvidersField
                           value={field.value as SaleProviderItem[]}
                           onChange={field.onChange}
-                          providers={providers}
+                          providers={selectedProviders}
                           readOnly={isEditing}
                           error={topError}
                           itemError={itemError}
+                          onProviderSelect={(provider) => rememberProvider(provider)}
                           onRequestNewProvider={handleOpenProviderModal}
                         />
                       );

@@ -5,7 +5,8 @@
 
 import { apiClient } from './apiClient';
 import { DASHBOARD_ENDPOINTS } from '@/lib/constants';
-import { DashboardCardsResponse, ChartDataResponse } from '@/types/dashboard';
+import { DashboardCardsResponse, DashboardSaleItem, ChartDataResponse } from '@/types/dashboard';
+import { PageRequest, PagedResponse } from '@/types/api';
 
 interface DashboardApiResponse<T> {
   data: T;
@@ -20,6 +21,28 @@ export const dashboardService = {
     );
     if (!response.data.isSuccess) {
       throw new Error(response.data.message || 'Error al cargar datos del dashboard');
+    }
+    return response.data.data;
+  },
+
+  async getPendingSettlementSales(request: PageRequest): Promise<PagedResponse<DashboardSaleItem>> {
+    const response = await apiClient.get<DashboardApiResponse<PagedResponse<DashboardSaleItem>>>(
+      DASHBOARD_ENDPOINTS.PENDING_SETTLEMENTS,
+      { params: request }
+    );
+    if (!response.data.isSuccess) {
+      throw new Error(response.data.message || 'Error al cargar reservas por liquidar');
+    }
+    return response.data.data;
+  },
+
+  async getNearCancellationSales(request: PageRequest): Promise<PagedResponse<DashboardSaleItem>> {
+    const response = await apiClient.get<DashboardApiResponse<PagedResponse<DashboardSaleItem>>>(
+      DASHBOARD_ENDPOINTS.NEAR_CANCELLATION,
+      { params: request }
+    );
+    if (!response.data.isSuccess) {
+      throw new Error(response.data.message || 'Error al cargar reservas próximas a cancelarse');
     }
     return response.data.data;
   },

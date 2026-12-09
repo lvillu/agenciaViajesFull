@@ -5,7 +5,7 @@ using MediatR;
 
 namespace agenciaViajes.Application.Features.Payment.GetPaymentsList
 {
-    public class GetPaymentsListHandler : IRequestHandler<GetPaymentsListQuery, Result<List<PaymentResponse>>>
+    public class GetPaymentsListHandler : IRequestHandler<GetPaymentsListQuery, Result<PagedResult<PaymentResponse>>>
     {
         private readonly IPaymentRepository _paymentRepository;
 
@@ -14,19 +14,27 @@ namespace agenciaViajes.Application.Features.Payment.GetPaymentsList
             _paymentRepository = paymentRepository;
         }
 
-        public async Task<Result<List<PaymentResponse>>> Handle(GetPaymentsListQuery request, CancellationToken cancellationToken)
+        public async Task<Result<PagedResult<PaymentResponse>>> Handle(GetPaymentsListQuery request, CancellationToken cancellationToken)
         {
-            var payments = request.SaleId.HasValue
-                ? await _paymentRepository.GetBySaleIdAsync(request.SaleId.Value, cancellationToken)
-                : await _paymentRepository.GetAllAsync(cancellationToken);
+            var payments = await _paymentRepository.GetPageAsync(
+                request.SaleId,
+                request.Page,
+                request.PageSize,
+                request.SearchTerm,
+                cancellationToken);
+            var firstFolioBySaleId = await _paymentRepository.GetFirstFolioBySaleIdsAsync(
+                payments.Items.Select(payment => payment.SaleId).Distinct().ToArray(),
+                cancellationToken);
 
-            var responses = payments.Select(payment => new PaymentResponse
+            var responses = payments.Map(payment => new PaymentResponse
             {
                 Id = payment.Id,
                 SaleId = payment.SaleId,
                 FolioNumber = payment.FolioNumber,
                 PaymentType = (int)payment.PaymentType,
                 PaymentTypeName = payment.PaymentType.ToString(),
+                IsFirstPayment = firstFolioBySaleId.TryGetValue(payment.SaleId, out var firstFolio)
+                    && payment.FolioNumber == firstFolio,
                 SaleReservationNumber = payment.Sale?.ReservationNumber,
                 ClientName = payment.Sale?.Client != null ? $"{payment.Sale.Client.Name} {payment.Sale.Client.LastName}" : null,
                 PaymentDate = payment.PaymentDate,
@@ -37,9 +45,9 @@ namespace agenciaViajes.Application.Features.Payment.GetPaymentsList
                 Notes = payment.Notes,
                 CreatedAt = payment.CreatedAt,
                 ModifiedAt = payment.ModifiedAt
-            }).ToList();
+            });
 
-            return Result<List<PaymentResponse>>.Success(responses);
+            return Result<PagedResult<PaymentResponse>>.Success(responses);
         }
     }
 }

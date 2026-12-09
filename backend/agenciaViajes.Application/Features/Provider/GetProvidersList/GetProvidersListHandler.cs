@@ -5,7 +5,7 @@ using MediatR;
 
 namespace agenciaViajes.Application.Features.Provider.GetProvidersList
 {
-    public class GetProvidersListHandler : IRequestHandler<GetProvidersListQuery, Result<List<ProviderResponse>>>
+    public class GetProvidersListHandler : IRequestHandler<GetProvidersListQuery, Result<PagedResult<ProviderResponse>>>
     {
         private readonly IProviderRepository _providerRepository;
 
@@ -14,11 +14,16 @@ namespace agenciaViajes.Application.Features.Provider.GetProvidersList
             _providerRepository = providerRepository;
         }
 
-        public async Task<Result<List<ProviderResponse>>> Handle(GetProvidersListQuery request, CancellationToken cancellationToken)
+        public async Task<Result<PagedResult<ProviderResponse>>> Handle(GetProvidersListQuery request, CancellationToken cancellationToken)
         {
-            var providers = await _providerRepository.GetAllAsync(request.IncludeInactive, cancellationToken);
+            var providers = await _providerRepository.GetPageAsync(
+                request.IncludeInactive,
+                request.Page,
+                request.PageSize,
+                request.SearchTerm,
+                cancellationToken);
 
-            var response = providers.Select(p => new ProviderResponse
+            var response = providers.Map(p => new ProviderResponse
             {
                 Id = p.Id,
                 Name = p.Name,
@@ -30,9 +35,9 @@ namespace agenciaViajes.Application.Features.Provider.GetProvidersList
                 FinalPaymentDaysBefore = p.FinalPaymentDaysBefore,
                 ProfitPercentage = p.ProfitPercentage,
                 Active = p.Active
-            }).ToList();
+            });
 
-            return Result<List<ProviderResponse>>.Success(response);
+            return Result<PagedResult<ProviderResponse>>.Success(response);
         }
     }
 }

@@ -8,44 +8,52 @@
 import { useState, useEffect, useCallback } from 'react';
 import { paymentService } from '@/services/paymentService';
 import { Payment } from '@/types/payment';
+import { DEFAULT_PAGE_SIZE, PagedResponse } from '@/types/api';
 
-export const usePayments = (saleId: number | null) => {
-  const [payments, setPayments] = useState<Payment[]>([]);
+const emptyPage = (page: number, pageSize: number): PagedResponse<Payment> => ({
+  items: [],
+  page,
+  pageSize,
+  totalCount: 0,
+});
+
+export const usePayments = (
+  saleId: number | null,
+  page = 1,
+  pageSize = DEFAULT_PAGE_SIZE,
+  searchTerm = '',
+) => {
+  const [result, setResult] = useState<PagedResponse<Payment>>(() => emptyPage(page, pageSize));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const fetchPayments = useCallback(async () => {
     if (!saleId) {
-      setPayments([]);
+      setResult(emptyPage(page, pageSize));
       return;
     }
 
     setLoading(true);
     setError(null);
     try {
-      const data = await paymentService.getBySale(saleId);
-      setPayments(data);
-    } catch (err: any) {
-      setError(err.message || 'Error al cargar pagos');
+      setResult(await paymentService.getBySale(saleId, { page, pageSize, searchTerm }));
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Error al cargar pagos');
     } finally {
       setLoading(false);
     }
-  }, [saleId]);
+  }, [page, pageSize, saleId, searchTerm]);
 
   const deletePayment = async (id: number): Promise<boolean> => {
     try {
       await paymentService.delete(id);
-      setPayments((prev) => prev.filter((payment) => payment.id !== id));
+      await fetchPayments();
       return true;
-    } catch (err: any) {
-      setError(err.message || 'Error al eliminar pago');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Error al eliminar pago');
       return false;
     }
   };
-
-  const getTotalPaid = useCallback((): number => {
-    return payments.reduce((sum, payment) => sum + payment.amount, 0);
-  }, [payments]);
 
   useEffect(() => {
     // Carga inicial al montar con la funcion de refresh compartida (convencion del
@@ -55,11 +63,13 @@ export const usePayments = (saleId: number | null) => {
   }, [fetchPayments]);
 
   return {
-    payments,
+    payments: result.items,
+    totalCount: result.totalCount,
+    page: result.page,
+    pageSize: result.pageSize,
     loading,
     error,
     fetchPayments,
     deletePayment,
-    getTotalPaid,
   };
 };
