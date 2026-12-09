@@ -23,7 +23,21 @@ Accept: application/json
 ###
 
 ### Sales, page 1
-GET {{baseUrl}}/Sale?page=1&pageSize=25
+GET {{baseUrl}}/Sale?page=1&pageSize=10
+Authorization: Bearer {{token}}
+Accept: application/json
+
+###
+
+### Sales filtered by travel date, provider and calculated status
+GET {{baseUrl}}/Sale?page=1&pageSize=10&travelDateFrom=2026-01-01&travelDateTo=2026-12-31&providerId=1&status=Por%20Cancelar
+Authorization: Bearer {{token}}
+Accept: application/json
+
+###
+
+### Invalid travel date range (400)
+GET {{baseUrl}}/Sale?travelDateFrom=2026-12-31&travelDateTo=2026-01-01
 Authorization: Bearer {{token}}
 Accept: application/json
 

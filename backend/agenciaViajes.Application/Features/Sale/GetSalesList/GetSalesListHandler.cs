@@ -16,19 +16,25 @@ namespace agenciaViajes.Application.Features.Sale.GetSalesList
 
         public async Task<Result<PagedResult<SaleResponse>>> Handle(GetSalesListQuery request, CancellationToken cancellationToken)
         {
+            if (request.TravelDateFrom > request.TravelDateTo)
+                return Result<PagedResult<SaleResponse>>.Failure("La fecha inicial no puede ser posterior a la fecha final.");
+            if (request.ProviderId is <= 0)
+                return Result<PagedResult<SaleResponse>>.Failure("El proveedor es inválido.");
+            if (request.Status is not null && !SaleDisplayStatus.IsValid(request.Status))
+                return Result<PagedResult<SaleResponse>>.Failure("El estado de reserva es inválido.");
+
             var sales = await _saleRepository.GetPageAsync(
                 request.IncludeInactive,
                 request.Page,
                 request.PageSize,
                 request.SearchTerm,
-                cancellationToken);
-            var totalPaidBySaleId = await _saleRepository.GetPaidTotalsBySaleIdsAsync(
-                sales.Items.Select(sale => sale.Id).ToArray(),
-                cancellationToken);
+                cancellationToken,
+                new SaleListFilters(request.TravelDateFrom, request.TravelDateTo, request.ProviderId, request.Status));
 
-            var responses = sales.Map(sale =>
+            var responses = sales.Map(item =>
             {
-                var totalPaid = totalPaidBySaleId.GetValueOrDefault(sale.Id);
+                var sale = item.Sale;
+                var totalPaid = item.TotalPaid;
                 var remainingBalance = sale.TotalAmount - totalPaid;
                 return new SaleResponse
                 {
@@ -50,6 +56,7 @@ namespace agenciaViajes.Application.Features.Sale.GetSalesList
                     TravelDate = sale.TravelDate,
                     ReturnDate = sale.ReturnDate,
                     Status = sale.Status,
+                    DisplayStatus = item.DisplayStatus,
                     Active = sale.Active,
                     TotalPaid = totalPaid,
                     RemainingBalance = remainingBalance,

@@ -26,8 +26,9 @@ namespace agenciaViajes.Application.Features.Configurations.Routes
             saleGroup.MapGet("/", GetSalesList)
                 .WithName("GetSales")
                 .WithSummary("Get a page of sales")
-                .WithDescription("Returns sales filtered by active status and search term, ordered by travel date.")
-                .Produces(StatusCodes.Status200OK);
+                .WithDescription("Filters by search, provider, inclusive UTC travel dates and calculated status: Pendiente, Pago Parcial, Liquidado, Cancelada or Por Cancelar. Por Cancelar is prioritized by travel date before pagination.")
+                .Produces(StatusCodes.Status200OK)
+                .Produces(StatusCodes.Status400BadRequest);
             saleGroup.MapGet("/{id:int}", GetSaleById);
             saleGroup.MapPost("/", CreateSale);
             saleGroup.MapPut("/{id:int}", UpdateSale);
@@ -40,10 +41,14 @@ namespace agenciaViajes.Application.Features.Configurations.Routes
             int page = 1,
             int pageSize = PaginationParameters.DefaultPageSize,
             string? searchTerm = null,
+            DateOnly? travelDateFrom = null,
+            DateOnly? travelDateTo = null,
+            int? providerId = null,
+            string? status = null,
             CancellationToken cancellationToken = default)
         {
             var response = await sender.Send(
-                new GetSalesListQuery(includeInactive, page, pageSize, searchTerm),
+                new GetSalesListQuery(includeInactive, page, pageSize, searchTerm, travelDateFrom, travelDateTo, providerId, status),
                 cancellationToken);
             return response.IsSuccess ? Results.Ok(response) : Results.BadRequest(response);
         }

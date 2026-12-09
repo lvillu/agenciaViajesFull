@@ -5,12 +5,13 @@ namespace agenciaViajes.Application.Domain.Repositories
 {
     public interface ISaleRepository
     {
-        Task<PagedResult<Sale>> GetPageAsync(
+        Task<PagedResult<SaleListItem>> GetPageAsync(
             bool includeInactive,
             int page,
             int pageSize,
             string? searchTerm,
-            CancellationToken cancellationToken = default);
+            CancellationToken cancellationToken = default,
+            SaleListFilters? filters = null);
         Task<Dictionary<int, decimal>> GetPaidTotalsBySaleIdsAsync(
             IReadOnlyCollection<int> saleIds,
             CancellationToken cancellationToken = default);
