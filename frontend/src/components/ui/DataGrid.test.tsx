@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { DataGrid, DataGridColumn } from './DataGrid';
 
@@ -33,5 +33,35 @@ describe('DataGrid', () => {
     expect(screen.getByText('Reserva 1')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Go to next page' }));
     expect(onPageChange).toHaveBeenCalledWith(2);
+  });
+
+  it('keeps a marked column fixed to the right while other columns scroll', () => {
+    const { container } = render(
+      <DataGrid<Row>
+        columns={[
+          { id: 'name', label: 'Nombre', render: (row) => row.name },
+          { id: 'actions', label: 'Acciones', stickyRight: true, minWidth: 200, render: () => 'Ver' },
+        ]}
+        rows={[{ id: 1, name: 'Reserva 1' }]}
+        getRowId={(row) => row.id}
+        page={1}
+        pageSize={10}
+        totalCount={1}
+        onPageChange={vi.fn()}
+        onPageSizeChange={vi.fn()}
+        loading={false}
+        emptyMessage="Sin resultados"
+      />
+    );
+
+    const grid = within(container);
+    expect(grid.getByRole('columnheader', { name: 'Acciones' })).toHaveStyle({
+      position: 'sticky',
+      right: '0px',
+      minWidth: '200px',
+    });
+    expect(grid.getByRole('columnheader', { name: 'Nombre' })).not.toHaveStyle({
+      position: 'sticky',
+    });
   });
 });

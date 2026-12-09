@@ -224,10 +224,11 @@ export default function ReservasPage() {
           <CardContent sx={{ p: 0 }}>
             <DataGrid<SaleWithTotals>
               columns={[
-                { id: 'client', label: 'Cliente', render: (sale) => <Typography variant="body1" sx={{ fontWeight: 500 }}>{sale.clientName || '-'}</Typography> },
+                { id: 'client', label: 'Cliente', minWidth: 240, render: (sale) => <Typography variant="body1" sx={{ fontWeight: 500 }}>{sale.clientName || '-'}</Typography> },
                 {
                   id: 'provider',
                   label: 'Proveedor',
+                  minWidth: 190,
                   render: (sale) => {
                     const providers = sale.providers?.length
                       ? sale.providers
@@ -235,37 +236,33 @@ export default function ReservasPage() {
                         ? [{ providerName: sale.providerName }]
                         : [];
                     const fullText = providers.map((provider) => provider.providerName || '').filter(Boolean).join(', ');
-                    const truncated = fullText.length > 15 ? `${fullText.slice(0, 15)}...` : fullText;
                     if (!fullText) return <Typography variant="body2" color="text.secondary">-</Typography>;
-                    return (
-                      <Tooltip title={fullText.length > 15 ? fullText : ''} arrow>
-                        <Typography variant="body2" color="text.secondary" sx={{ cursor: fullText.length > 15 ? 'default' : 'inherit' }}>
-                          {truncated}
-                        </Typography>
-                      </Tooltip>
-                    );
+                    return <Tooltip title={fullText} arrow><Typography variant="body2" color="text.secondary" noWrap>{fullText}</Typography></Tooltip>;
                   },
                 },
-                { id: 'reservationNumber', label: 'Clave de Reserva', render: (sale) => <Typography variant="body2" color="text.secondary" noWrap sx={{ maxWidth: 200 }}>{sale.reservationNumber || '-'}</Typography> },
-                { id: 'travelDate', label: 'Fecha Viaje', render: (sale) => <Typography variant="body2" color="text.secondary">{formatDate(sale.travelDate)}</Typography> },
-                { id: 'totalAmount', label: 'Total', align: 'right', render: (sale) => <Typography sx={{ fontWeight: 'medium' }}>{formatCurrency(sale.totalAmount, sale.isDollar)}</Typography> },
-                { id: 'totalPaid', label: 'Pagado', align: 'right', render: (sale) => <Typography color="success.main">{formatCurrency(sale.totalPaid, sale.isDollar)}</Typography> },
-                { id: 'balance', label: 'Saldo', align: 'right', render: (sale) => <Typography color={sale.balance > 0 ? 'error.main' : 'success.main'} sx={{ fontWeight: 'medium' }}>{formatCurrency(sale.balance, sale.isDollar)}</Typography> },
+                { id: 'reservationNumber', label: 'Clave de Reserva', minWidth: 260, render: (sale) => <Typography variant="body2" color="text.secondary" noWrap>{sale.reservationNumber || '-'}</Typography> },
+                { id: 'travelDate', label: 'Fecha Viaje', minWidth: 170, render: (sale) => <Typography variant="body2" color="text.secondary">{formatDate(sale.travelDate)}</Typography> },
+                { id: 'totalAmount', label: 'Total', align: 'right', minWidth: 160, render: (sale) => <Typography sx={{ fontWeight: 'medium' }}>{formatCurrency(sale.totalAmount, sale.isDollar)}</Typography> },
+                { id: 'totalPaid', label: 'Pagado', align: 'right', minWidth: 160, render: (sale) => <Typography color="success.main">{formatCurrency(sale.totalPaid, sale.isDollar)}</Typography> },
+                { id: 'balance', label: 'Saldo', align: 'right', minWidth: 160, render: (sale) => <Typography color={sale.balance > 0 ? 'error.main' : 'success.main'} sx={{ fontWeight: 'medium' }}>{formatCurrency(sale.balance, sale.isDollar)}</Typography> },
                 {
                   id: 'profit',
                   label: 'Ganancia',
                   align: 'right',
+                  minWidth: 160,
                   render: (sale) => sale.profitAmount != null && sale.profitAmount > 0
                     ? <Typography sx={{ color: '#16a34a', fontWeight: 700 }}>{formatCurrency(sale.profitAmount, sale.isDollar)}</Typography>
                     : sale.profitPercentage != null
                       ? <Typography sx={{ fontSize: '0.75rem', color: '#64748b' }}>{sale.profitPercentage}%</Typography>
                       : <Typography sx={{ color: '#cbd5e1' }}>—</Typography>,
                 },
-                { id: 'status', label: 'Estado', render: getStatusChip },
+                { id: 'status', label: 'Estado', minWidth: 140, render: getStatusChip },
                 {
                   id: 'actions',
                   label: 'Acciones',
                   align: 'center',
+                  stickyRight: true,
+                  minWidth: 190,
                   render: (sale) => (
                     <Box sx={{ display: 'flex', gap: 0.5, justifyContent: 'center' }}>
                       <IconButton size="small" onClick={() => handleViewPayments(sale)} title="Ver Pagos">
@@ -298,7 +295,7 @@ export default function ReservasPage() {
               error={error}
               emptyMessage={searchTerm ? 'No se encontraron reservas que coincidan con la búsqueda' : 'No hay reservas registradas'}
               loadingMessage="Cargando reservas..."
-              minWidth={1100}
+              minWidth={1830}
               searchTerm={searchTerm}
               onSearchChange={handleSearchChange}
               searchPlaceholder="Buscar por cliente, proveedor, clave de reserva o descripción..."

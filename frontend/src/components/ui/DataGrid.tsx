@@ -22,6 +22,8 @@ export interface DataGridColumn<T> {
   id: string;
   label: string;
   align?: 'left' | 'center' | 'right';
+  stickyRight?: boolean;
+  minWidth?: number;
   render: (row: T) => ReactNode;
 }
 
@@ -118,6 +120,14 @@ export function DataGrid<T>({
                     py: 1.5,
                     borderBottom: '2px solid',
                     borderColor: 'divider',
+                    ...(column.minWidth && { minWidth: column.minWidth }),
+                    ...(column.stickyRight && {
+                      position: 'sticky',
+                      right: 0,
+                      zIndex: 2,
+                      bgcolor: '#f2f2f8',
+                      boxShadow: '-4px 0 8px rgba(0, 0, 0, 0.06)',
+                    }),
                   }}
                 >
                   {column.label}
@@ -142,9 +152,31 @@ export function DataGrid<T>({
               </TableRow>
             ) : (
               rows.map((row) => (
-                <TableRow key={getRowId(row)} hover>
+                <TableRow
+                  key={getRowId(row)}
+                  hover
+                  sx={{
+                    bgcolor: 'background.paper',
+                    '&:hover': { bgcolor: 'action.hover' },
+                    '&.Mui-selected': { bgcolor: 'action.selected' },
+                    '&.Mui-selected:hover': { bgcolor: 'action.selected' },
+                  }}
+                >
                   {columns.map((column) => (
-                    <TableCell key={column.id} align={column.align}>
+                    <TableCell
+                      key={column.id}
+                      align={column.align}
+                      sx={{
+                        ...(column.minWidth && { minWidth: column.minWidth }),
+                        ...(column.stickyRight && {
+                          position: 'sticky',
+                          right: 0,
+                          zIndex: 2,
+                          bgcolor: 'inherit',
+                          boxShadow: '-4px 0 8px rgba(0, 0, 0, 0.06)',
+                        }),
+                      }}
+                    >
                       {column.render(row)}
                     </TableCell>
                   ))}
