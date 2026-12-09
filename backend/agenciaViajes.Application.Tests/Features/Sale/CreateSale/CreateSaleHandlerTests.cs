@@ -113,6 +113,27 @@ namespace agenciaViajes.Application.Tests.Features.Sale.CreateSale
         }
 
         [Fact]
+        public async Task Handle_WithDollarSale_RegistersInitialPaymentInUsdAndStoresMxnEquivalent()
+        {
+            var request = BuildValidRequest(requiredDeposit: 250m);
+            request.IsDollar = true;
+            request.ExchangeRate = 20m;
+            SetupSuccessfulCreation(request);
+
+            var result = await _handler.Handle(new CreateSaleCommand(request), CancellationToken.None);
+
+            result.IsSuccess.Should().BeTrue();
+            result.Data!.TotalPaid.Should().Be(250m);
+            result.Data.RemainingBalance.Should().Be(9750m);
+            await _paymentRepository.Received(1).CreateAsync(
+                Arg.Is<PaymentEntity>(p =>
+                    p.Amount == 250m &&
+                    p.ExchangeRate == 20m &&
+                    p.AmountMXN == 5000m),
+                Arg.Any<CancellationToken>());
+        }
+
+        [Fact]
         public async Task Handle_WithZeroRequiredDeposit_DoesNotRegisterInitialPayment()
         {
             var request = BuildValidRequest(requiredDeposit: 0m);

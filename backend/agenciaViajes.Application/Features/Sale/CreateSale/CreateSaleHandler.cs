@@ -71,6 +71,10 @@ namespace agenciaViajes.Application.Features.Sale.CreateSale
                     PaymentType = PaymentType.Anticipo,
                     PaymentDate = DateTime.UtcNow,
                     Amount = request.Request.RequiredDeposit.Value,
+                    ExchangeRate = sale.IsDollar ? request.Request.ExchangeRate : null,
+                    AmountMXN = sale.IsDollar && request.Request.ExchangeRate.HasValue
+                        ? Math.Round(request.Request.RequiredDeposit.Value * request.Request.ExchangeRate.Value, 2)
+                        : null,
                     Notes = "Anticipo inicial registrado automáticamente al crear la venta"
                 };
 

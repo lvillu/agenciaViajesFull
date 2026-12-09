@@ -30,6 +30,20 @@ namespace agenciaViajes.Application.Tests.Features.Sale.CreateSale
             result.Errors.Should().BeEmpty();
         }
 
+        [Fact]
+        public void Validate_WithDollarSaleAndNoExchangeRate_ShouldFail()
+        {
+            var request = BuildValidRequest();
+            request.IsDollar = true;
+
+            var result = _validator.Validate(request);
+
+            result.IsValid.Should().BeFalse();
+            result.Errors.Should().Contain(e =>
+                e.PropertyName == "ExchangeRate" &&
+                e.ErrorMessage == "El tipo de cambio es requerido para reservas en dólares");
+        }
+
         [Theory]
         [InlineData(0)]
         [InlineData(-1)]

@@ -126,6 +126,7 @@ function SaleFormContent({ saleId: saleIdProp }: { saleId: string | null }) {
   const providersValue = watch('providers');
   const returnDateValue = watch('returnDate');
   const requiredDepositValue = watch('requiredDeposit');
+  const exchangeRateValue = watch('exchangeRate');
 
   // Reglas (depósito, liquidación, ganancia) tomadas del PRIMER proveedor agregado.
   // Derivado reactivamente: sobrevive a altas, bajas y a la carga en modo edición.
@@ -215,9 +216,14 @@ function SaleFormContent({ saleId: saleIdProp }: { saleId: string | null }) {
   // Retorna true si precargó el valor.
   const applyDepositFromFirstProvider = (total: number, currentDeposit: number | undefined) => {
     if (!firstProvider || total <= 0 || !firstProvider.depositPercentage) return false;
-    if (currentDeposit !== undefined && currentDeposit !== null && currentDeposit > 0) return false;
+    if (isEditing && currentDeposit !== undefined && currentDeposit !== null && currentDeposit > 0) return false;
+    if (isDollar && (!exchangeRateValue || exchangeRateValue <= 0)) return false;
     if (depositTouched.current) return false;
-    const calculated = saleService.calculateRequiredDeposit(total, firstProvider.depositPercentage);
+    const calculated = saleService.calculateRequiredDeposit(
+      total,
+      firstProvider.depositPercentage,
+      isDollar ? exchangeRateValue : undefined,
+    );
     if (calculated === null || calculated === undefined) return false;
     setValue('requiredDeposit', calculated);
     return true;
@@ -238,10 +244,10 @@ function SaleFormContent({ saleId: saleIdProp }: { saleId: string | null }) {
       prevDepositProviderId.current = id;
       // Cambiaron las reglas: permitir un nuevo autocompletado.
       depositTouched.current = false;
-      applyDepositFromFirstProvider(totalAmount, requiredDepositValue);
     }
+    applyDepositFromFirstProvider(totalAmount, requiredDepositValue);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [firstProvider, totalAmount]);
+  }, [firstProvider, totalAmount, exchangeRateValue, isDollar]);
 
   // Handlers para el modal de cliente
   const handleOpenClientModal = () => {
@@ -930,8 +936,20 @@ function SaleFormContent({ saleId: saleIdProp }: { saleId: string | null }) {
                 </Box>
               </Box>
 
-              {/* Pago Inicial (solo creación) + Tipo de Cambio */}
+              {/* Tipo de Cambio antes del Pago Inicial para calcular el equivalente */}
               <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 3 }}>
+                {isDollar && (
+                  <Input
+                    label="Tipo de Cambio (USD a MXN)"
+                    type="number"
+                    placeholder="Ej. 20.50"
+                    inputProps={{ step: '0.01', min: '0' }}
+                    {...register('exchangeRate', { setValueAs: toOptionalNumber })}
+                    error={!!errors.exchangeRate}
+                    helperText={errors.exchangeRate?.message || 'Ejemplo: 20.50'}
+                    required
+                  />
+                )}
                 {!isEditing && (
                   <Controller
                     name="requiredDeposit"
@@ -948,12 +966,21 @@ function SaleFormContent({ saleId: saleIdProp }: { saleId: string | null }) {
                             display: 'block',
                           }}
                         >
-                          Pago Inicial
+                          Pago Inicial{' (MXN)'}
                         </Typography>
                         <InputNumber
-                          value={field.value ?? null}
+                          value={isDollar
+                            ? exchangeRateValue && exchangeRateValue > 0
+                              ? (field.value ?? 0) * exchangeRateValue
+                              : null
+                            : field.value ?? null}
                           onValueChange={(e) => {
-                            field.onChange(e.value ?? 0);
+                            const amount = e.value ?? 0;
+                            field.onChange(
+                              isDollar && exchangeRateValue && exchangeRateValue > 0
+                                ? Math.round((amount / exchangeRateValue) * 100) / 100
+                                : amount,
+                            );
                             depositTouched.current = true;
                           }}
                           onBlur={field.onBlur}
@@ -963,6 +990,7 @@ function SaleFormContent({ saleId: saleIdProp }: { saleId: string | null }) {
                           minFractionDigits={2}
                           maxFractionDigits={2}
                           min={0}
+                          disabled={isDollar && (!exchangeRateValue || exchangeRateValue <= 0)}
                           unstyled
                           placeholder="$ 0.00"
                           inputStyle={{
@@ -982,26 +1010,21 @@ function SaleFormContent({ saleId: saleIdProp }: { saleId: string | null }) {
                         />
                         <FormHelperText error={!!errors.requiredDeposit} sx={{ mx: 0, mt: 0.5 }}>
                           {errors.requiredDeposit?.message ||
-                            (firstProvider
+                            (isDollar && (!exchangeRateValue || exchangeRateValue <= 0)
+                              ? 'Captura el tipo de cambio para ingresar el pago en MXN'
+                              : firstProvider
                               ? firstProvider.depositPercentage
                                 ? `Calculado automáticamente (${firstProvider.depositPercentage}%)`
                                 : 'El proveedor no tiene % de anticipo configurado'
                               : 'Opcional: Se puede calcular automáticamente')}
                         </FormHelperText>
+                        {isDollar && exchangeRateValue && exchangeRateValue > 0 && requiredDepositValue !== undefined && (
+                          <FormHelperText sx={{ mx: 0, mt: 0.5 }}>
+                            Equivalente: {formatCurrency(requiredDepositValue, true)}
+                          </FormHelperText>
+                        )}
                       </Box>
                     )}
-                  />
-                )}
-                {isDollar && (
-                  <Input
-                    label="Tipo de Cambio (USD a MXN)"
-                    type="number"
-                    placeholder="Ej. 20.50"
-                    inputProps={{ step: '0.01', min: '0' }}
-                    {...register('exchangeRate', { setValueAs: toOptionalNumber })}
-                    error={!!errors.exchangeRate}
-                    helperText={errors.exchangeRate?.message || 'Ejemplo: 20.50'}
-                    required
                   />
                 )}
               </Box>

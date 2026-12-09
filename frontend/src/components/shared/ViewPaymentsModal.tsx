@@ -360,10 +360,10 @@ export const ViewPaymentsModal: React.FC<ViewPaymentsModalProps> = ({
                 </>
               ),
             },
-            { id: 'amount', label: 'Monto', render: (payment) => <Typography sx={{ fontSize: '0.875rem', fontWeight: 700, color: '#5BA9B3' }}>{formatCurrency(payment.amount, isDollar)}</Typography> },
+            { id: 'amount', label: isDollar ? 'Monto en USD' : 'Monto', render: (payment) => <Typography sx={{ fontSize: '0.875rem', fontWeight: 700, color: '#5BA9B3' }}>{formatCurrency(payment.amount, isDollar)}</Typography> },
             ...(isDollar ? [
               { id: 'exchangeRate', label: 'Tipo de Cambio', render: (payment: Payment) => payment.exchangeRate ? `$${payment.exchangeRate.toFixed(2)}` : '-' },
-              { id: 'amountMXN', label: 'Valor en MXN', render: (payment: Payment) => payment.amountMXN ? formatCurrency(payment.amountMXN, false) : '-' },
+              { id: 'amountMXN', label: 'Equivalente en MXN', render: (payment: Payment) => payment.amountMXN ? formatCurrency(payment.amountMXN, false) : '-' },
             ] : []),
             { id: 'notes', label: 'Notas', render: (payment) => <Typography sx={{ fontSize: '0.875rem', color: payment.notes ? '#8B8DA8' : '#ADB0C8', maxWidth: 260, lineHeight: 1.5 }}>{payment.notes || 'Sin notas'}</Typography> },
             {
