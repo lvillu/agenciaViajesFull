@@ -123,6 +123,63 @@ Check "A totalCount > 0" ($pA.body.data.totalCount -gt 0) "totalCount $($pA.body
 $big = Api GET "/Sale?page=1&pageSize=500" $A.token
 Check "pageSize cap 100" ($big.body.data.pageSize -eq 100) "pageSize $($big.body.data.pageSize)"
 
+Write-Output "== 8. Avatar de perfil (se refleja sin F5) =="
+$jpg = Get-ChildItem -Path "$PSScriptRoot" -Filter *.jpg | Select-Object -First 1
+$png = Get-ChildItem -Path "$PSScriptRoot" -Filter *.png | Select-Object -First 1
+if (-not $jpg -or -not $png) {
+  Check "imagenes de prueba en e2e/" $false "faltan archivos .jpg/.png"
+} else {
+  function Upload-Avatar($tok, $file) {
+    $r = Invoke-RestMethod -Uri "$Base/User/avatar" -Method POST `
+      -Headers @{Authorization = "Bearer $tok" } -Form @{file = $file} -SkipHttpErrorCheck
+    return @{body = $r }
+  }
+  function Download-Avatar($url, $tok) {
+    try {
+      $headers = @{}
+      if ($tok) { $headers["Authorization"] = "Bearer $tok" }
+      $r = Invoke-WebRequest -Uri "$Base$url" -Headers $headers `
+        -UseBasicParsing
+      return @{status = $r.StatusCode; ct = "$($r.Headers['Content-Type'])"; len = $r.RawContentLength }
+    } catch {
+      return @{status = [int]$_.Exception.Response.StatusCode; ct = ""; len = 0 }
+    }
+  }
+  $u1 = Upload-Avatar $A.token $jpg
+  Check "A sube avatar jpg" (Ok $u1) ($u1.body.message)
+  $url1 = $u1.body.data
+  Check "URL versionada" ($url1 -match '^/User/avatar/\d+\?v=\d+$') $url1
+  Check "me A refleja avatar" ((Api GET "/User/me" $A.token).body.data.userIconUrl -eq $url1)
+
+  $u2 = Upload-Avatar $B.token $png
+  Check "B sube avatar png" (Ok $u2) ($u2.body.message)
+
+  $d1 = Download-Avatar $url1 $A.token
+  Check "A descarga su avatar" ($d1.status -eq 200 -and $d1.len -eq $jpg.Length) "status $($d1.status) len $($d1.len) vs $($jpg.Length)"
+  Check "content-type de A es jpeg" ($d1.ct -like 'image/jpeg*') $d1.ct
+
+  Start-Sleep -Milliseconds 1100
+  $u3 = Upload-Avatar $A.token $png
+  Check "A cambia avatar a png" (Ok $u3) ($u3.body.message)
+  $url3 = $u3.body.data
+  Check "URL cambia al subir otra foto" ($url3 -ne $url1) "$url1 -> $url3"
+  $d3 = Download-Avatar $url3 $A.token
+  Check "A recibe la foto nueva" ($d3.status -eq 200 -and $d3.len -eq $png.Length -and $d3.ct -like 'image/png*') "status $($d3.status) len $($d3.len) ct $($d3.ct)"
+
+  $crossB = Download-Avatar $u2.body.data $A.token
+  $crossA = Download-Avatar $url3 $B.token
+  Check "A NO lee avatar de B" ($crossB.status -eq 404) "status $($crossB.status)"
+  Check "B NO lee avatar de A" ($crossA.status -eq 404) "status $($crossA.status)"
+  $anon = Download-Avatar $url3 $null
+  Check "avatar exige token" ($anon.status -eq 401) "status $($anon.status)"
+
+  # Regresión: un body JSON (sin multipart) debe dar 400, no un 500 opaco.
+  $json = Invoke-WebRequest -Uri "$Base/User/avatar" -Method POST `
+    -Headers @{Authorization = "Bearer $($A.token)"; "Content-Type" = "application/json" } `
+    -Body '{"file":"x"}' -UseBasicParsing -SkipHttpErrorCheck
+  Check "avatar rechaza petición no multipart" ($json.StatusCode -eq 400) "status $($json.StatusCode)"
+}
+
 Write-Output ""
 Write-Output "RESULTADO: $global:pass pass, $global:fail fail"
 if ($global:fail -gt 0) { exit 1 }

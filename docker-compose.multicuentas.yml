@@ -66,6 +66,9 @@ services:
       AppSettings__SeedTestAccounts: ${SEED_TEST_ACCOUNTS:-true}
     ports:
       - "${MULTICUENTAS_API_PORT:-8081}:8080"
+    volumes:
+      # Avatares subidos: sobreviven a recrear el contenedor de la API
+      - api_uploads_multicuentas:/app/uploads
     depends_on:
       database:
         condition: service_healthy
@@ -132,6 +135,9 @@ services:
 volumes:
   # Volumen propio: nunca comparte datos con el stack de dev
   postgres_data_multicuentas:
+    driver: local
+  # Avatares de los usuarios (subidas de la API)
+  api_uploads_multicuentas:
     driver: local
 
 networks:

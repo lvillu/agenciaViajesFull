@@ -43,6 +43,8 @@ services:
         max-file: "3"
     ports:
       - "8080:8080"
+    volumes:
+      - uploads:/app/uploads
     networks:
       - agencia_viajes_network
     restart: unless-stopped
@@ -117,6 +119,10 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
+
+volumes:
+  uploads:
+    driver: local
 
 networks:
   agencia_viajes_network:
