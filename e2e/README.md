@@ -24,12 +24,20 @@ docker compose -f docker-compose.multicuentas.yml up -d --build
 ```
 
 La API siembra en el arranque dos cuentas de prueba con `AccountId` propio
-(`SEED_TEST_ACCOUNTS=false` para desactivarlo):
+(`SEED_TEST_ACCOUNTS=false` para desactivarlo). Cada cuenta recibe además un
+set demo de reservas, clientes y proveedores (idempotente: si ya existe, no se
+toca; para regenerarlo hay que borrar el volumen):
 
-| Usuario | Contraseña |
-|---------|------------|
-| `aluciov89` | `123456` |
-| `AntoVillarreal` | `AntoBebe2020!` |
+| Usuario | Contraseña | Reservas demo | Contenido |
+|---------|------------|---------------|-----------|
+| `aluciov89` | `123456` | 6 | 2 USD con pagos, liquidados, parcial, pendiente, por cancelar y cancelada |
+| `AntoVillarreal` | `AntoBebe2020!` | 4 | 2 USD con pagos, liquidados, parcial y pendiente |
+
+Las 10 reservas usan estatus derivados distintos (Liquidado, Pago Parcial,
+Pendiente, Por Cancelar, Cancelada), pagos de los tres tipos
+(Anticipo/Abono/Liquidación) y fechas repartidas en los últimos 10 meses
+(gráficos) con vencimientos este mes y en los próximos días (avisos del
+dashboard).
 
 Contra ese stack: `$env:E2E_BASE_URL = "http://localhost:5051"`.
 
