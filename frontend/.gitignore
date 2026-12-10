@@ -29,3 +29,6 @@ coverage/
 
 # Build
 .turbo/
+
+# TypeScript incremental build info (generado por tsc/next)
+*.tsbuildinfo
