@@ -271,7 +271,7 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
       {/* Fila 2 — Ganancias mensuales */}
       <ChartCard
         title="Ganancias — últimos 12 meses"
-        subtitle="Ganancia estimada por mes (% comisión) en MXN"
+        subtitle="Ganancia reconocida al liquidar la venta (% comisión) en MXN"
         icon={<ShowChartIcon />}
         iconColor="#16a34a"
       >

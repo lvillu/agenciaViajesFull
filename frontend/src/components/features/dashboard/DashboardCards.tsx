@@ -1,6 +1,6 @@
 /**
  * DashboardCards Component
- * 3 tarjetas resumen: Ganancias estimadas, Por liquidar, Cerca de cancelarse
+ * 3 tarjetas resumen: Ganancias liquidadas, Por liquidar, Cerca de cancelarse
  */
 
 'use client';
@@ -299,13 +299,13 @@ export const DashboardCards: React.FC<DashboardCardsProps> = ({ data, loading, e
   return (
     <>
       <Box sx={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>
-        {/* Card 1 — Ganancias estimadas */}
+        {/* Card 1 — Ganancias liquidadas */}
         <StatCard
           icon={<TrendingUpIcon />}
           iconBg="rgba(91,169,179,0.12)"
           iconColor="#5BA9B3"
           accentColor="#5BA9B3"
-          label="Ganancias estimadas"
+          label="Ganancias liquidadas"
           value={formatCurrency(data.estimatedProfitCurrentMonth)}
           subLabel={`Mes en curso · ${currentMonthName}`}
         />
