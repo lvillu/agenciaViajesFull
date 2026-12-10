@@ -21,6 +21,28 @@
 
         public decimal? NonCommissionableAmount => CommissionableAmount.HasValue ? TotalAmount - CommissionableAmount.Value : null;
 
+        /// <summary>
+        /// Pago que liquida la venta: el primero (por fecha) que hace que la suma
+        /// de pagos cubra el total. Null mientras siga con pagos parciales.
+        /// La ganancia se reconoce en la fecha de este pago.
+        /// </summary>
+        public Payment? SettlementPayment
+        {
+            get
+            {
+                if (TotalAmount <= 0 || Payments is null) return null;
+
+                decimal paid = 0;
+                foreach (var payment in Payments.OrderBy(p => p.PaymentDate).ThenBy(p => p.Id))
+                {
+                    paid += payment.Amount;
+                    if (paid >= TotalAmount) return payment;
+                }
+
+                return null;
+            }
+        }
+
         public decimal? RequiredDeposit { get; set; }
 
         public DateTime? FinalPaymentDueDate { get; set; }

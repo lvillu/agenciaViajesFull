@@ -39,7 +39,12 @@ namespace agenciaViajes.Application.Features.Dashboard.GetMonthlyProfitsChart
             {
                 if (!sale.ProfitPercentage.HasValue) continue;
 
-                var key = (sale.CreatedAt.Year, sale.CreatedAt.Month);
+                // La ganancia se reconoce al liquidar la venta (fecha del pago que
+                // completa el total), no en la fecha de creación de la reserva.
+                var settlementDate = sale.SettlementPayment?.PaymentDate;
+                if (settlementDate is null) continue;
+
+                var key = (settlementDate.Value.Year, settlementDate.Value.Month);
                 if (!profitByMonth.ContainsKey(key)) continue;
 
                 var amountMXN = GetAmountInMXN(sale);

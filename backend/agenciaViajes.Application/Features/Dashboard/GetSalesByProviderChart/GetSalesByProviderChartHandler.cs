@@ -29,8 +29,15 @@ namespace agenciaViajes.Application.Features.Dashboard.GetSalesByProviderChart
         {
             var sales = await _dashboardRepository.GetSalesLast12MonthsAsync(cancellationToken);
 
+            // El repositorio también devuelve ventas creadas antes del periodo con
+            // pagos recientes (para reconocer ganancias al liquidar); esta gráfica
+            // es por fecha de creación, así que se limita a los últimos 12 meses.
+            var today = DateTime.UtcNow;
+            var startDate = DateTime.SpecifyKind(new DateTime(today.Year, today.Month, 1).AddMonths(-11), DateTimeKind.Utc);
+            var salesInWindow = sales.Where(s => s.CreatedAt >= startDate);
+
             // Agrupar por proveedor (primero de la venta) sumando montos en MXN
-            var byProvider = sales
+            var byProvider = salesInWindow
                 .GroupBy(s => s.SaleProviders.FirstOrDefault()?.Provider?.Name ?? "Sin proveedor")
                 .Select(g => new
                 {

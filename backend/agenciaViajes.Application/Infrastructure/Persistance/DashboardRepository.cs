@@ -24,25 +24,34 @@ namespace agenciaViajes.Application.Infrastructure.Persistance
         private Guid AccountId => _accountService.AccountId;
 
         /// <summary>
-        /// Ganancias estimadas para ventas cuya fecha de viaje cae en el mes en curso.
-        /// Las ventas en dólares se convierten a MXN usando el promedio de tipos de cambio de sus pagos.
+        /// Ganancias reconocidas en el mes en curso: solo las ventas que se
+        /// liquidan este mes (el pago que completa el total cae en el mes).
+        /// Las ventas en dólares se convierten a MXN usando el promedio de tipos
+        /// de cambio de sus pagos.
         /// </summary>
         public async Task<decimal> GetEstimatedProfitCurrentMonthAsync(CancellationToken cancellationToken = default)
         {
             var today = DateTime.UtcNow;
+            var monthStart = new DateTime(today.Year, today.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+            var nextMonth = monthStart.AddMonths(1);
 
+            // Candidatas: con algún pago en el mes (evita cargar todo el histórico).
             var sales = await _context.Sales
                 .Include(s => s.Payments)
                 .Where(s => s.Active
                     && s.AccountId == AccountId
-                    && s.TravelDate.Year == today.Year
-                    && s.TravelDate.Month == today.Month
-                    && s.ProfitPercentage.HasValue)
+                    && s.ProfitPercentage.HasValue
+                    && s.Payments!.Any(p => p.PaymentDate >= monthStart && p.PaymentDate < nextMonth))
                 .ToListAsync(cancellationToken);
 
             decimal totalProfit = 0;
             foreach (var sale in sales)
             {
+                // El pago que liquida pudo ser anterior: solo cuenta si cae en el mes.
+                var settlementDate = sale.SettlementPayment?.PaymentDate;
+                if (settlementDate is null || settlementDate < monthStart || settlementDate >= nextMonth)
+                    continue;
+
                 var amountMXN = GetAmountInMXN(sale);
                 if (sale.TotalAmount > 0) amountMXN *= sale.CommissionBase / sale.TotalAmount;
                 totalProfit += amountMXN * sale.ProfitPercentage!.Value / 100;
@@ -176,13 +185,11 @@ namespace agenciaViajes.Application.Infrastructure.Persistance
         }
 
         /// <summary>
-        /// Ventas activas de los últimos 12 meses (desde el inicio del mes actual menos 11 meses).
-        /// Incluye pagos para la conversión de tipo de cambio.
-        /// </summary>
-        /// <summary>
         /// Ventas activas de los últimos 12 meses. Los 3 endpoints de charts
         /// consumen este mismo método: se cachea 60s por cuenta para no
         /// repetir la carga pesada en cada gráfico.
+        /// Incluye también ventas creadas antes del periodo pero con pagos
+        /// dentro de él, porque la ganancia se reconoce al liquidarse.
         /// </summary>
         public async Task<List<Sale>> GetSalesLast12MonthsAsync(CancellationToken cancellationToken = default)
         {
@@ -200,7 +207,8 @@ namespace agenciaViajes.Application.Infrastructure.Persistance
                     .ThenInclude(sp => sp.Provider)
                 .Include(s => s.Payments)
                 .Where(s => s.Active && s.AccountId == AccountId &&
-s.CreatedAt >= startDate)
+                    (s.CreatedAt >= startDate ||
+                     s.Payments!.Any(p => p.PaymentDate >= startDate)))
                 .ToListAsync(cancellationToken);
 
             _cache.Set(cacheKey, sales, TimeSpan.FromSeconds(60));

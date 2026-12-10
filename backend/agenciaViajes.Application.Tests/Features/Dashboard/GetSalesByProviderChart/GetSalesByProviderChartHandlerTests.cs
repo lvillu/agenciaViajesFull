@@ -40,6 +40,7 @@ public class GetSalesByProviderChartHandlerTests
             {
                 Id = 1,
                 TotalAmount = 1000m,
+                CreatedAt = DateTime.UtcNow,
                 SaleProviders = new List<agenciaViajes.Application.Domain.Entities.SaleProvider>
                 {
                     new() { ProviderId = 1, Provider = alpha }
@@ -49,6 +50,7 @@ public class GetSalesByProviderChartHandlerTests
             {
                 Id = 2,
                 TotalAmount = 500m,
+                CreatedAt = DateTime.UtcNow,
                 SaleProviders = new List<agenciaViajes.Application.Domain.Entities.SaleProvider>
                 {
                     new() { ProviderId = 1, Provider = alpha }
@@ -59,13 +61,14 @@ public class GetSalesByProviderChartHandlerTests
                 Id = 3,
                 TotalAmount = 100m,
                 IsDollar = true,
+                CreatedAt = DateTime.UtcNow,
                 SaleProviders = new List<agenciaViajes.Application.Domain.Entities.SaleProvider>
                 {
                     new() { ProviderId = 2, Provider = beta }
                 },
                 Payments = new List<agenciaViajes.Application.Domain.Entities.Payment> { new() { ExchangeRate = 10m } }
             },
-            new() { Id = 4, TotalAmount = 50m }
+            new() { Id = 4, TotalAmount = 50m, CreatedAt = DateTime.UtcNow }
         };
         _dashboardRepository.GetSalesLast12MonthsAsync(Arg.Any<CancellationToken>()).Returns(sales);
 
@@ -79,5 +82,42 @@ public class GetSalesByProviderChartHandlerTests
         result.Data.Datasets[0].Label.Should().Be("Ventas por proveedor (MXN)");
         result.Data.Datasets[0].BackgroundColor!.Should().HaveCount(3);
         result.Data.Datasets[0].BackgroundColor![0].Should().Be("#6366F1");
+    }
+
+    [Fact]
+    public async Task Handle_WhenSaleIsOlderThanWindow_ExcludesItEvenIfItHasRecentPayments()
+    {
+        // El repositorio devuelve también ventas antiguas liquidadas en el periodo
+        // (para la gráfica de ganancias); esta gráfica es por fecha de creación.
+        var recent = new SaleEntity
+        {
+            Id = 1,
+            TotalAmount = 100m,
+            CreatedAt = DateTime.UtcNow,
+            SaleProviders = new List<agenciaViajes.Application.Domain.Entities.SaleProvider>
+            {
+                new() { Provider = new agenciaViajes.Application.Domain.Entities.Provider { Name = "Alpha" } }
+            }
+        };
+        var old = new SaleEntity
+        {
+            Id = 2,
+            TotalAmount = 900m,
+            CreatedAt = DateTime.UtcNow.AddMonths(-13),
+            SaleProviders = new List<agenciaViajes.Application.Domain.Entities.SaleProvider>
+            {
+                new() { Provider = new agenciaViajes.Application.Domain.Entities.Provider { Name = "Alpha" } }
+            },
+            Payments = new List<agenciaViajes.Application.Domain.Entities.Payment>
+            {
+                new() { Amount = 900m, PaymentDate = DateTime.UtcNow }
+            }
+        };
+        _dashboardRepository.GetSalesLast12MonthsAsync(Arg.Any<CancellationToken>())
+            .Returns([recent, old]);
+
+        var result = await _handler.Handle(new GetSalesByProviderChartQuery(), CancellationToken.None);
+
+        result.Data!.Datasets[0].Data.Should().ContainSingle().Which.Should().Be(100m);
     }
 }
