@@ -34,6 +34,8 @@ namespace agenciaViajes.Application.Infrastructure.Persistance
                 .Where(p => p.AccountId == AccountId)
                 .Include(p => p.Sale)
                     .ThenInclude(s => s!.Client)
+                .Include(p => p.Sale)
+                    .ThenInclude(s => s!.SaleProviders)
                 .AsQueryable();
 
             if (saleId.HasValue)
@@ -50,8 +52,7 @@ namespace agenciaViajes.Application.Infrastructure.Persistance
                 query = query.Where(p =>
                     p.Notes != null && EF.Functions.ILike(p.Notes, pattern)
                     || p.Sale != null && (
-                        p.Sale.ReservationNumber != null && EF.Functions.ILike(p.Sale.ReservationNumber, pattern)
-                        || p.Sale.SaleProviders.Any(provider =>
+                        p.Sale.SaleProviders.Any(provider =>
                             provider.ReservationNumber != null
                             && EF.Functions.ILike(provider.ReservationNumber, pattern))
                         || p.Sale.Client != null && (

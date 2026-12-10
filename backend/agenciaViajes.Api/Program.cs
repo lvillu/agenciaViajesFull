@@ -123,6 +123,15 @@ using (var scope = app.Services.CreateScope())
 
         await context.Database.MigrateAsync();
         Console.WriteLine("[OK] Migraciones aplicadas correctamente");
+
+        // Siembra opcional de las cuentas de prueba de la variante multi-cuenta.
+        // Idempotente: solo crea las cuentas que falten.
+        if (builder.Configuration.GetValue<bool>("AppSettings:SeedTestAccounts"))
+        {
+            await agenciaViajes.Application.Infrastructure.Seed.TestAccountSeeder
+                .SeedAsync(context);
+            Console.WriteLine("[OK] Cuentas de prueba verificadas");
+        }
     }
     catch (Exception ex)
     {

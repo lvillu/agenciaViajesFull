@@ -14,8 +14,8 @@ namespace agenciaViajes.Application.Features.Dashboard.Common.Responses
             {
                 Id = sale.Id,
                 ClientName = sale.Client != null ? $"{sale.Client.Name} {sale.Client.LastName}" : null,
-                ProviderName = firstProvider?.Provider?.Name ?? sale.Provider?.Name,
-                ReservationNumber = firstProvider?.ReservationNumber ?? sale.ReservationNumber,
+                ProviderName = firstProvider?.Provider?.Name,
+                ReservationNumber = firstProvider?.ReservationNumber,
                 Description = sale.Description,
                 TotalAmount = sale.TotalAmount,
                 IsDollar = sale.IsDollar,

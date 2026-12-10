@@ -35,7 +35,7 @@ namespace agenciaViajes.Application.Features.Payment.GetPaymentsList
                 PaymentTypeName = payment.PaymentType.ToString(),
                 IsFirstPayment = firstFolioBySaleId.TryGetValue(payment.SaleId, out var firstFolio)
                     && payment.FolioNumber == firstFolio,
-                SaleReservationNumber = payment.Sale?.ReservationNumber,
+                SaleReservationNumber = payment.Sale?.SaleProviders.FirstOrDefault()?.ReservationNumber,
                 ClientName = payment.Sale?.Client != null ? $"{payment.Sale.Client.Name} {payment.Sale.Client.LastName}" : null,
                 PaymentDate = payment.PaymentDate,
                 Amount = payment.Amount,

@@ -90,8 +90,8 @@ public class TenantIsolationTests
         var repoA = Repo(AccountA, (ctx, svc) => new ClientRepository(ctx, svc));
         var repoB = Repo(AccountB, (ctx, svc) => new ClientRepository(ctx, svc));
 
-        var listA = await repoA.GetAllAsync();
-        var listB = await repoB.GetAllAsync();
+        var listA = (await repoA.GetPageAsync(false, 1, 20, null)).Items;
+        var listB = (await repoB.GetPageAsync(false, 1, 20, null)).Items;
 
         listA.Select(c => c.Id).Should().BeEquivalentTo([1]);
         listB.Select(c => c.Id).Should().BeEquivalentTo([2]);
@@ -138,13 +138,13 @@ public class TenantIsolationTests
         var repoA = Repo(AccountA, (ctx, svc) => new SaleRepository(ctx, svc));
         var repoB = Repo(AccountB, (ctx, svc) => new SaleRepository(ctx, svc));
 
-        var (itemsA, totalA) = await repoA.GetPagedAsync(1, 20);
-        var (itemsB, totalB) = await repoB.GetPagedAsync(1, 20);
+        var resultA = await repoA.GetPageAsync(false, 1, 20, null);
+        var resultB = await repoB.GetPageAsync(false, 1, 20, null);
 
-        totalA.Should().Be(1);
-        itemsA.Select(s => s.Id).Should().BeEquivalentTo([10]);
-        totalB.Should().Be(1);
-        itemsB.Select(s => s.Id).Should().BeEquivalentTo([20]);
+        resultA.TotalCount.Should().Be(1);
+        resultA.Items.Select(s => s.Sale.Id).Should().BeEquivalentTo([10]);
+        resultB.TotalCount.Should().Be(1);
+        resultB.Items.Select(s => s.Sale.Id).Should().BeEquivalentTo([20]);
     }
 
     [Fact]
@@ -163,9 +163,9 @@ public class TenantIsolationTests
         }
 
         var repoB = Repo(AccountB, (ctx, svc) => new PaymentRepository(ctx, svc));
-        var foreign = await repoB.GetBySaleIdAsync(10);
+        var foreign = await repoB.GetPageAsync(10, 1, 20, null);
 
-        foreign.Should().BeEmpty();
+        foreign.Items.Should().BeEmpty();
     }
 
     [Fact]

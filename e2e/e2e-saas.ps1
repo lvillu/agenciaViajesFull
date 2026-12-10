@@ -173,14 +173,14 @@ Write-Output "== 14. Paginacion (Fase 3) =="
 $p1 = Api GET "/Sale?page=1&pageSize=2" $A.token
 $p2 = Api GET "/Sale?page=2&pageSize=2" $A.token
 Check "pagina 1: 2 items" ((Ok $p1) -and ($p1.body.data.items.Count -eq 2)) ""
-Check "pagina 1: total 3" ($p1.body.data.total -eq 3) "total $($p1.body.data.total)"
-Check "pagina 1: totalPages 2" ($p1.body.data.totalPages -eq 2) ""
+Check "pagina 1: total 3" ($p1.body.data.totalCount -eq 3) "total $($p1.body.data.totalCount)"
+Check "pagina 1: totalPages 2" ([Math]::Ceiling($p1.body.data.totalCount / $p1.body.data.pageSize) -eq 2) ""
 Check "pagina 2: 1 item" ((Ok $p2) -and ($p2.body.data.items.Count -eq 1)) ""
 Check "paginas sin solape" ((($p1.body.data.items.id) | Where-Object { ($p2.body.data.items.id) -contains $_ }).Count -eq 0) ""
 $pBig = Api GET "/Sale?page=1&pageSize=500" $A.token
 Check "pageSize cap 100" ((Ok $pBig) -and ($pBig.body.data.pageSize -eq 100)) "pageSize $($pBig.body.data.pageSize)"
 $pCli = Api GET "/Client?page=1&pageSize=1" $B.token
-Check "clientes paginado" ((Ok $pCli) -and ($pCli.body.data.total -eq 1) -and ($pCli.body.data.items.Count -eq 1)) ""
+Check "clientes paginado" ((Ok $pCli) -and ($pCli.body.data.totalCount -eq 1) -and ($pCli.body.data.items.Count -eq 1)) ""
 
 Write-Output ""
 Write-Output "RESULTADO: $global:pass pass, $global:fail fail"

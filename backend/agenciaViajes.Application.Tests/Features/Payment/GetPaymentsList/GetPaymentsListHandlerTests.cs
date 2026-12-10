@@ -53,8 +53,12 @@ public class GetPaymentsListHandlerTests
                 Amount = 1500m, Notes = "Enganche",
                 Sale = new agenciaViajes.Application.Domain.Entities.Sale
                 {
-                    Id = 3, ReservationNumber = "RES-100",
-                    Client = new agenciaViajes.Application.Domain.Entities.Client { Name = "Ana", LastName = "Ruiz" }
+                    Id = 3,
+                    Client = new agenciaViajes.Application.Domain.Entities.Client { Name = "Ana", LastName = "Ruiz" },
+                    SaleProviders =
+                    {
+                        new agenciaViajes.Application.Domain.Entities.SaleProvider { ProviderId = 7, ReservationNumber = "RES-100" }
+                    }
                 }
             },
             new()

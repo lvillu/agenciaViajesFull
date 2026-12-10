@@ -1,10 +1,12 @@
 using System.Diagnostics;
 using agenciaViajes.Application.Domain.Entities;
 using agenciaViajes.Application.Domain.Repositories;
+using agenciaViajes.Application.Domain.Shared;
 using agenciaViajes.Application.Infrastructure.Context;
 using agenciaViajes.Application.Infrastructure.Persistance;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using NSubstitute;
 using ClientEntity = agenciaViajes.Application.Domain.Entities.Client;
 using PaymentEntity = agenciaViajes.Application.Domain.Entities.Payment;
 using ProviderEntity = agenciaViajes.Application.Domain.Entities.Provider;
@@ -23,6 +25,16 @@ public sealed class PostgresContainerFactAttribute : FactAttribute
 
 public class SaleListPostgresTests
 {
+    private static readonly Guid TestAccount = Guid.NewGuid();
+
+    private static IAccountService AccountService()
+    {
+        var accountService = Substitute.For<IAccountService>();
+        accountService.AccountId.Returns(TestAccount);
+        accountService.Role.Returns("owner");
+        return accountService;
+    }
+
     [PostgresContainerFact]
     public async Task GetPage_filters_and_paginates_against_postgresql()
     {
@@ -48,12 +60,13 @@ public class SaleListPostgresTests
             var options = new DbContextOptionsBuilder<AppDbContext>()
                 .UseNpgsql($"Host=127.0.0.1;Port={port};Database=sale_test;Username=sale_test;Password=sale_test;Pooling=false")
                 .Options;
-            await using var context = new AppDbContext(options);
+            await using var context = new AppDbContext(options, AccountService());
             await context.Database.EnsureCreatedAsync();
 
-            var client = new ClientEntity { Name = "Cliente", LastName = "Prueba", Phone = "123", Active = true };
-            var primary = new ProviderEntity { Name = "Principal", Acronym = "PRI", Email = "primary@example.test", Phone = "123", ProviderContactName = "Contacto", Active = true };
-            var other = new ProviderEntity { Name = "Hotel secundario", Acronym = "SEC", Email = "other@example.test", Phone = "123", ProviderContactName = "Contacto", Active = true };
+            var accountId = AccountService().AccountId;
+            var client = new ClientEntity { Name = "Cliente", LastName = "Prueba", Phone = "123", Active = true, AccountId = accountId };
+            var primary = new ProviderEntity { Name = "Principal", Acronym = "PRI", Email = "primary@example.test", Phone = "123", ProviderContactName = "Contacto", Active = true, AccountId = accountId };
+            var other = new ProviderEntity { Name = "Hotel secundario", Acronym = "SEC", Email = "other@example.test", Phone = "123", ProviderContactName = "Contacto", Active = true, AccountId = accountId };
             var today = DateTime.UtcNow.Date;
             SaleEntity Create(string description, int days, decimal[] payments, bool active = true) => new()
             {
@@ -62,13 +75,15 @@ public class SaleListPostgresTests
                 Description = description,
                 Status = "original",
                 TotalAmount = 100,
+                AccountId = accountId,
                 TravelDate = today.AddDays(days).AddHours(23),
                 SaleProviders = [new SaleProvider { Provider = primary }, new SaleProvider { Provider = other }],
                 Payments = payments.Select((amount, index) => new PaymentEntity
                 {
                     FolioNumber = int.Parse(description.Split('-').Last()) * 10 + index,
                     Amount = amount,
-                    PaymentDate = today
+                    PaymentDate = today,
+                    AccountId = accountId
                 }).ToList()
             };
 
@@ -83,7 +98,7 @@ public class SaleListPostgresTests
             await context.SaveChangesAsync();
             context.ChangeTracker.Clear();
 
-            var repository = new SaleRepository(context);
+            var repository = new SaleRepository(context, AccountService());
             var all = await repository.GetPageAsync(false, 1, 25, null);
             all.TotalCount.Should().Be(6);
             all.Items.Select(x => x.Sale.Id).Should().Equal(day15.Id, noSearch.Id, day19.Id, day20.Id, paid.Id, day14.Id);

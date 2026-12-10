@@ -3,8 +3,10 @@ using agenciaViajes.Application.Domain.Entities;
 using agenciaViajes.Application.Domain.Repositories;
 using agenciaViajes.Application.Infrastructure.Context;
 using agenciaViajes.Application.Infrastructure.Persistance;
+using agenciaViajes.Application.Domain.Shared;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using NSubstitute;
 using PaymentEntity = agenciaViajes.Application.Domain.Entities.Payment;
 using SaleEntity = agenciaViajes.Application.Domain.Entities.Sale;
 
@@ -13,6 +15,15 @@ namespace agenciaViajes.Application.Tests.Features.Sale.GetSalesList;
 public class SaleListQueryTests
 {
     private static readonly DateTime Today = new(2026, 12, 9, 0, 0, 0, DateTimeKind.Utc);
+    private static readonly Guid TestAccount = Guid.NewGuid();
+
+    private static IAccountService AccountService()
+    {
+        var accountService = Substitute.For<IAccountService>();
+        accountService.AccountId.Returns(TestAccount);
+        accountService.Role.Returns("owner");
+        return accountService;
+    }
 
     private static IOrderedQueryable<SaleListItem> Query(
         IQueryable<SaleEntity> sales,
@@ -91,7 +102,7 @@ public class SaleListQueryTests
         var options = new DbContextOptionsBuilder<AppDbContext>()
             .UseNpgsql("Host=localhost;Database=translation_only;Username=test;Password=test")
             .Options;
-        using var context = new AppDbContext(options);
+        using var context = new AppDbContext(options, AccountService());
         var sales = context.Sales.AsNoTracking().Include(s => s.Client)
             .Include(s => s.SaleProviders).ThenInclude(sp => sp.Provider);
         var filters = new SaleListFilters(DateOnly.FromDateTime(Today), DateOnly.FromDateTime(Today.AddDays(19)), 2, SaleDisplayStatus.NearCancellation);

@@ -63,7 +63,6 @@ namespace agenciaViajes.Application.Infrastructure.Persistance
                 var pattern = $"%{searchTerm.Trim()}%";
                 query = query.Where(s =>
                     s.Description != null && EF.Functions.ILike(s.Description, pattern)
-                    || s.ReservationNumber != null && EF.Functions.ILike(s.ReservationNumber, pattern)
                     || s.Client != null && (
                         EF.Functions.ILike(s.Client.Name, pattern)
                         || EF.Functions.ILike(s.Client.LastName, pattern))
@@ -195,6 +194,21 @@ namespace agenciaViajes.Application.Infrastructure.Persistance
             await _context.SaveChangesAsync(cancellationToken);
 
             return true;
+        }
+
+        public async Task<bool> ExistsByReservationNumberAsync(string reservationNumber, int? excludeId = null,
+            CancellationToken cancellationToken = default)
+        {
+            var query = _context.Sales.Where(s =>
+                s.AccountId == AccountId &&
+                s.SaleProviders.Any(sp => sp.ReservationNumber == reservationNumber));
+
+            if (excludeId.HasValue)
+            {
+                query = query.Where(s => s.Id != excludeId.Value);
+            }
+
+            return await query.AnyAsync(cancellationToken);
         }
 
         public async Task<decimal> GetTotalPaidAsync(int saleId, CancellationToken cancellationToken = default)

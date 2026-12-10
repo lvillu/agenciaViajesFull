@@ -167,7 +167,6 @@ namespace agenciaViajes.Application.Infrastructure.Persistance
             var pattern = $"%{searchTerm.Trim()}%";
             return query.Where(s =>
                 s.Description != null && EF.Functions.ILike(s.Description, pattern)
-                || s.ReservationNumber != null && EF.Functions.ILike(s.ReservationNumber, pattern)
                 || s.Client != null && (
                     EF.Functions.ILike(s.Client.Name, pattern)
                     || EF.Functions.ILike(s.Client.LastName, pattern))
