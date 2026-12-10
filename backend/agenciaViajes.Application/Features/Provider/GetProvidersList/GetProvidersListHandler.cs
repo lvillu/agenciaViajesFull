@@ -5,7 +5,7 @@ using MediatR;
 
 namespace agenciaViajes.Application.Features.Provider.GetProvidersList
 {
-    public class GetProvidersListHandler : IRequestHandler<GetProvidersListQuery, Result<PagedResponse<ProviderResponse>>>
+    public class GetProvidersListHandler : IRequestHandler<GetProvidersListQuery, Result<PagedResult<ProviderResponse>>>
     {
         private readonly IProviderRepository _providerRepository;
 
@@ -14,12 +14,16 @@ namespace agenciaViajes.Application.Features.Provider.GetProvidersList
             _providerRepository = providerRepository;
         }
 
-        public async Task<Result<PagedResponse<ProviderResponse>>> Handle(GetProvidersListQuery request, CancellationToken cancellationToken)
+        public async Task<Result<PagedResult<ProviderResponse>>> Handle(GetProvidersListQuery request, CancellationToken cancellationToken)
         {
-            var (page, pageSize) = Paging.Normalize(request.Page, request.PageSize);
-            var (items, total) = await _providerRepository.GetPagedAsync(page, pageSize, request.IncludeInactive, cancellationToken);
+            var providers = await _providerRepository.GetPageAsync(
+                request.IncludeInactive,
+                request.Page,
+                request.PageSize,
+                request.SearchTerm,
+                cancellationToken);
 
-            var response = items.Select(p => new ProviderResponse
+            var response = providers.Map(p => new ProviderResponse
             {
                 Id = p.Id,
                 Name = p.Name,
@@ -31,15 +35,9 @@ namespace agenciaViajes.Application.Features.Provider.GetProvidersList
                 FinalPaymentDaysBefore = p.FinalPaymentDaysBefore,
                 ProfitPercentage = p.ProfitPercentage,
                 Active = p.Active
-            }).ToList();
-
-            return Result<PagedResponse<ProviderResponse>>.Success(new PagedResponse<ProviderResponse>
-            {
-                Items = response,
-                Total = total,
-                Page = page,
-                PageSize = pageSize
             });
+
+            return Result<PagedResult<ProviderResponse>>.Success(response);
         }
     }
 }

@@ -4,7 +4,7 @@
  */
 
 import { apiClient } from './apiClient';
-import { ApiResponse, PagedResponse, PagedQuery, DEFAULT_PAGE_SIZE } from '@/types/api';
+import { ApiResponse, PageRequest, PagedResponse } from '@/types/api';
 import {
   Payment,
   CreatePaymentRequest,
@@ -14,15 +14,12 @@ import { PAYMENT_ENDPOINTS } from '@/lib/constants';
 
 export const paymentService = {
   /**
-   * Obtiene la página de pagos (backend paginado, Fase 3)
+   * Obtiene la lista de todos los pagos
    */
-  async getAll(query: PagedQuery = {}): Promise<PagedResponse<Payment>> {
-    const { page = 1, pageSize = DEFAULT_PAGE_SIZE } = query;
+  async getAll(request: PageRequest = {}): Promise<PagedResponse<Payment>> {
     const response = await apiClient.get<ApiResponse<PagedResponse<Payment>>>(
       PAYMENT_ENDPOINTS.LIST,
-      {
-        params: { page, pageSize },
-      }
+      { params: request }
     );
 
     if (!response.data.isSuccess) {
@@ -33,14 +30,13 @@ export const paymentService = {
   },
 
   /**
-   * Obtiene los pagos de una venta específica (paginado)
+   * Obtiene los pagos de una venta específica
    */
-  async getBySale(saleId: number, query: PagedQuery = {}): Promise<PagedResponse<Payment>> {
-    const { page = 1, pageSize = DEFAULT_PAGE_SIZE } = query;
+  async getBySale(saleId: number, request: PageRequest = {}): Promise<PagedResponse<Payment>> {
     const response = await apiClient.get<ApiResponse<PagedResponse<Payment>>>(
       PAYMENT_ENDPOINTS.LIST,
       {
-        params: { saleId, page, pageSize },
+        params: { ...request, saleId },
       }
     );
 

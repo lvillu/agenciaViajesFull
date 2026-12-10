@@ -53,6 +53,8 @@ export const PAYMENT_ENDPOINTS = {
 
 export const DASHBOARD_ENDPOINTS = {
   CARDS: '/Dashboard/cards',
+  PENDING_SETTLEMENTS: '/Dashboard/pending-settlements',
+  NEAR_CANCELLATION: '/Dashboard/near-cancellation',
   CHART_MONTHLY_SALES: '/Dashboard/charts/monthly-sales',
   CHART_SALES_BY_PROVIDER: '/Dashboard/charts/sales-by-provider',
   CHART_MONTHLY_PROFITS: '/Dashboard/charts/monthly-profits',

@@ -10,20 +10,18 @@ export interface ApiResponse<T> {
   isSuccess: boolean;
 }
 
-/**
- * Página de resultados (Fase 3: los listados del backend son paginados).
- */
-export interface PagedResponse<T> {
-  items: T[];
-  total: number;
-  page: number;
-  pageSize: number;
-  totalPages: number;
-}
-
-export interface PagedQuery {
+export interface PageRequest {
   page?: number;
   pageSize?: number;
+  searchTerm?: string;
 }
 
-export const DEFAULT_PAGE_SIZE = 20;
+export interface PagedResponse<T> {
+  items: T[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+}
+
+export const DEFAULT_PAGE_SIZE = 25;
+export const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];

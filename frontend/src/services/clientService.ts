@@ -4,23 +4,19 @@
  */
 
 import { apiClient } from './apiClient';
-import { ApiResponse, PagedResponse, PagedQuery, DEFAULT_PAGE_SIZE } from '@/types/api';
+import { ApiResponse, PageRequest, PagedResponse } from '@/types/api';
 import { Client, CreateClientRequest, UpdateClientRequest } from '@/types/client';
 import { CLIENT_ENDPOINTS } from '@/lib/constants';
 
 export const clientService = {
   /**
-   * Obtiene la página de clientes (backend paginado, Fase 3)
+   * Obtiene la lista de todos los clientes
    */
-  async getAll(
-    includeInactive: boolean = false,
-    query: PagedQuery = {}
-  ): Promise<PagedResponse<Client>> {
-    const { page = 1, pageSize = DEFAULT_PAGE_SIZE } = query;
+  async getAll(request: PageRequest & { includeInactive?: boolean } = {}): Promise<PagedResponse<Client>> {
     const response = await apiClient.get<ApiResponse<PagedResponse<Client>>>(
       CLIENT_ENDPOINTS.LIST,
       {
-        params: { includeInactive, page, pageSize },
+        params: { ...request, includeInactive: request.includeInactive ?? false },
       }
     );
 

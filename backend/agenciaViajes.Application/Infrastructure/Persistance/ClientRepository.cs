@@ -21,39 +21,42 @@ namespace agenciaViajes.Application.Infrastructure.Persistance
         // se filtran por cuenta: el cliente nunca envía ni ve el accountId.
         private Guid AccountId => _accountService.AccountId;
 
-        public async Task<List<Client>> GetAllAsync(bool includeInactive = false, CancellationToken cancellationToken = default)
+        public async Task<PagedResult<Client>> GetPageAsync(
+            bool includeInactive,
+            int page,
+            int pageSize,
+            string? searchTerm,
+            CancellationToken cancellationToken = default)
         {
-            var query = _context.Clients.Where(c => c.AccountId == AccountId);
+            var pagination = PaginationParameters.Normalize(page, pageSize);
+            var query = _context.Clients
+                .AsNoTracking()
+                .Where(c => c.AccountId == AccountId);
 
             if (!includeInactive)
             {
                 query = query.Where(c => c.Active);
             }
 
-            return await query
-                .OrderBy(c => c.LastName)
-                .ThenBy(c => c.Name)
-                .ToListAsync(cancellationToken);
-        }
-
-        public async Task<(List<Client> Items, int Total)> GetPagedAsync(int page, int pageSize, bool includeInactive = false, CancellationToken cancellationToken = default)
-        {
-            var query = _context.Clients.Where(c => c.AccountId == AccountId);
-
-            if (!includeInactive)
+            if (!string.IsNullOrWhiteSpace(searchTerm))
             {
-                query = query.Where(c => c.Active);
+                var pattern = $"%{searchTerm.Trim()}%";
+                query = query.Where(c =>
+                    EF.Functions.ILike(c.Name, pattern)
+                    || EF.Functions.ILike(c.LastName, pattern)
+                    || EF.Functions.ILike(c.Name + " " + c.LastName, pattern));
             }
 
-            var total = await query.CountAsync(cancellationToken);
+            var totalCount = await query.CountAsync(cancellationToken);
             var items = await query
                 .OrderBy(c => c.LastName)
                 .ThenBy(c => c.Name)
-                .Skip((page - 1) * pageSize)
-                .Take(pageSize)
+                .ThenBy(c => c.Id)
+                .Skip(pagination.Offset)
+                .Take(pagination.PageSize)
                 .ToListAsync(cancellationToken);
 
-            return (items, total);
+            return new PagedResult<Client>(items, pagination.Page, pagination.PageSize, totalCount);
         }
 
         public async Task<Client?> GetByIdAsync(int id, CancellationToken cancellationToken = default)

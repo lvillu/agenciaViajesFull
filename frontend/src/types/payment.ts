@@ -11,6 +11,7 @@ export interface Payment {
   folioNumber: number;
   paymentType: number;       // 1=Anticipo, 2=Abono, 3=Liquidacion
   paymentTypeName?: string;  // "Anticipo" | "Abono" | "Liquidacion"
+  isFirstPayment?: boolean;
   saleReservationNumber?: string;
   clientName?: string;
   paymentDate: string; // ISO date string (YYYY-MM-DD)

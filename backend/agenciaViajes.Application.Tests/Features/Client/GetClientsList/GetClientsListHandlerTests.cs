@@ -19,7 +19,7 @@ namespace agenciaViajes.Application.Tests.Features.Client.GetClientsList
         }
 
         [Fact]
-        public async Task Handle_WhenClientsExist_ReturnsMappedPage()
+        public async Task Handle_WhenClientsExist_ReturnsMappedList()
         {
             var clients = new List<ClientEntity>
             {
@@ -46,8 +46,8 @@ namespace agenciaViajes.Application.Tests.Features.Client.GetClientsList
                     Active = false
                 }
             };
-            _clientRepository.GetPagedAsync(1, 20, false, Arg.Any<CancellationToken>())
-                .Returns((clients, 2));
+            _clientRepository.GetPageAsync(false, 1, 25, null, Arg.Any<CancellationToken>())
+                .Returns(new PagedResult<ClientEntity>(clients, 1, 25, 2));
 
             var result = await _handler.Handle(new GetClientsListQuery(), CancellationToken.None);
 
@@ -55,7 +55,9 @@ namespace agenciaViajes.Application.Tests.Features.Client.GetClientsList
             result.Status.Should().Be(ResultConstants.SUCCESS_STATUS);
             result.Data.Should().NotBeNull();
             result.Data!.Items.Should().HaveCount(2);
-            result.Data.Total.Should().Be(2);
+            result.Data.TotalCount.Should().Be(2);
+            result.Data.Page.Should().Be(1);
+            result.Data.PageSize.Should().Be(25);
             result.Data.Items[0].Id.Should().Be(1);
             result.Data.Items[0].Name.Should().Be("Juan");
             result.Data.Items[0].LastName.Should().Be("Pérez");
@@ -70,27 +72,27 @@ namespace agenciaViajes.Application.Tests.Features.Client.GetClientsList
             result.Data.Items[1].Email.Should().BeNull();
             result.Data.Items[1].BirthDate.Should().BeNull();
             result.Data.Items[1].Active.Should().BeFalse();
-            await _clientRepository.Received(1).GetPagedAsync(1, 20, false, Arg.Any<CancellationToken>());
+            await _clientRepository.Received(1).GetPageAsync(false, 1, 25, null, Arg.Any<CancellationToken>());
         }
 
         [Fact]
         public async Task Handle_WithIncludeInactiveTrue_ForwardsFlagToRepository()
         {
-            _clientRepository.GetPagedAsync(1, 20, true, Arg.Any<CancellationToken>())
-                .Returns((new List<ClientEntity>(), 0));
+            _clientRepository.GetPageAsync(true, 1, 25, null, Arg.Any<CancellationToken>())
+                .Returns(new PagedResult<ClientEntity>([], 1, 25, 0));
 
             var result = await _handler.Handle(new GetClientsListQuery(true), CancellationToken.None);
 
             result.IsSuccess.Should().BeTrue();
             result.Data!.Items.Should().BeEmpty();
-            await _clientRepository.Received(1).GetPagedAsync(1, 20, true, Arg.Any<CancellationToken>());
+            await _clientRepository.Received(1).GetPageAsync(true, 1, 25, null, Arg.Any<CancellationToken>());
         }
 
         [Fact]
-        public async Task Handle_WhenNoClientsExist_ReturnsEmptySuccessPage()
+        public async Task Handle_WhenNoClientsExist_ReturnsEmptySuccessList()
         {
-            _clientRepository.GetPagedAsync(1, 20, false, Arg.Any<CancellationToken>())
-                .Returns((new List<ClientEntity>(), 0));
+            _clientRepository.GetPageAsync(false, 1, 25, null, Arg.Any<CancellationToken>())
+                .Returns(new PagedResult<ClientEntity>([], 1, 25, 0));
 
             var result = await _handler.Handle(new GetClientsListQuery(), CancellationToken.None);
 
@@ -98,7 +100,6 @@ namespace agenciaViajes.Application.Tests.Features.Client.GetClientsList
             result.Message.Should().BeEmpty();
             result.Data.Should().NotBeNull();
             result.Data!.Items.Should().BeEmpty();
-            result.Data.Total.Should().Be(0);
             await _clientRepository.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default);
         }
     }

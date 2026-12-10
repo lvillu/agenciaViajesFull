@@ -5,7 +5,7 @@ using MediatR;
 
 namespace agenciaViajes.Application.Features.Sale.GetSalesList
 {
-    public class GetSalesListHandler : IRequestHandler<GetSalesListQuery, Result<PagedResponse<SaleResponse>>>
+    public class GetSalesListHandler : IRequestHandler<GetSalesListQuery, Result<PagedResult<SaleResponse>>>
     {
         private readonly ISaleRepository _saleRepository;
 
@@ -14,17 +14,28 @@ namespace agenciaViajes.Application.Features.Sale.GetSalesList
             _saleRepository = saleRepository;
         }
 
-        public async Task<Result<PagedResponse<SaleResponse>>> Handle(GetSalesListQuery request, CancellationToken cancellationToken)
+        public async Task<Result<PagedResult<SaleResponse>>> Handle(GetSalesListQuery request, CancellationToken cancellationToken)
         {
-            var (page, pageSize) = Paging.Normalize(request.Page, request.PageSize);
-            var (items, total) = await _saleRepository.GetPagedAsync(page, pageSize, request.IncludeInactive, cancellationToken);
+            if (request.TravelDateFrom > request.TravelDateTo)
+                return Result<PagedResult<SaleResponse>>.Failure("La fecha inicial no puede ser posterior a la fecha final.");
+            if (request.ProviderId is <= 0)
+                return Result<PagedResult<SaleResponse>>.Failure("El proveedor es inválido.");
+            if (request.Status is not null && !SaleDisplayStatus.IsValid(request.Status))
+                return Result<PagedResult<SaleResponse>>.Failure("El estado de reserva es inválido.");
 
-            var responses = items.Select(sale =>
+            var sales = await _saleRepository.GetPageAsync(
+                request.IncludeInactive,
+                request.Page,
+                request.PageSize,
+                request.SearchTerm,
+                cancellationToken,
+                new SaleListFilters(request.TravelDateFrom, request.TravelDateTo, request.ProviderId, request.Status));
+
+            var responses = sales.Map(item =>
             {
-                // TotalPaid desde los pagos ya incluidos (sin query adicional N+1)
-                var totalPaid = sale.Payments?.Sum(p => p.Amount) ?? 0m;
+                var sale = item.Sale;
+                var totalPaid = item.TotalPaid;
                 var remainingBalance = sale.TotalAmount - totalPaid;
-
                 return new SaleResponse
                 {
                     Id = sale.Id,
@@ -45,6 +56,7 @@ namespace agenciaViajes.Application.Features.Sale.GetSalesList
                     TravelDate = sale.TravelDate,
                     ReturnDate = sale.ReturnDate,
                     Status = sale.Status,
+                    DisplayStatus = item.DisplayStatus,
                     Active = sale.Active,
                     TotalPaid = totalPaid,
                     RemainingBalance = remainingBalance,
@@ -59,15 +71,9 @@ namespace agenciaViajes.Application.Features.Sale.GetSalesList
                         ReservationNumber = sp.ReservationNumber
                     }).ToList()
                 };
-            }).ToList();
-
-            return Result<PagedResponse<SaleResponse>>.Success(new PagedResponse<SaleResponse>
-            {
-                Items = responses,
-                Total = total,
-                Page = page,
-                PageSize = pageSize
             });
+
+            return Result<PagedResult<SaleResponse>>.Success(responses);
         }
     }
 }

@@ -4,7 +4,6 @@ using NSubstitute;
 using agenciaViajes.Application.Domain.Repositories;
 using agenciaViajes.Application.Domain.Shared;
 using ClientEntity = agenciaViajes.Application.Domain.Entities.Client;
-using PaymentEntity = agenciaViajes.Application.Domain.Entities.Payment;
 using ProviderEntity = agenciaViajes.Application.Domain.Entities.Provider;
 using SaleEntity = agenciaViajes.Application.Domain.Entities.Sale;
 
@@ -20,10 +19,12 @@ namespace agenciaViajes.Application.Tests.Features.Sale.GetSalesList
             _handler = new GetSalesListHandler(_saleRepository);
         }
 
-        private static SaleEntity BuildSale(int id, decimal totalAmount, string reservationNumber, decimal paid = 0m) => new()
+        private static SaleEntity BuildSale(int id, decimal totalAmount, string reservationNumber) => new()
         {
             Id = id,
             ClientId = 1,
+            ProviderId = 2,
+            ReservationNumber = reservationNumber,
             Description = $"Venta {reservationNumber}",
             TotalAmount = totalAmount,
             IsDollar = false,
@@ -43,6 +44,16 @@ namespace agenciaViajes.Application.Tests.Features.Sale.GetSalesList
                 Phone = "+56912345678",
                 Active = true
             },
+            Provider = new ProviderEntity
+            {
+                Id = 2,
+                Name = "AeroTravel",
+                Acronym = "ATR",
+                Email = "contacto@aerotravel.com",
+                Phone = "+56987654321",
+                ProviderContactName = "Ana Gómez",
+                Active = true
+            },
             SaleProviders =
             {
                 new agenciaViajes.Application.Domain.Entities.SaleProvider
@@ -53,18 +64,15 @@ namespace agenciaViajes.Application.Tests.Features.Sale.GetSalesList
                     ReservationNumber = reservationNumber,
                     Provider = new ProviderEntity { Id = 2, Name = "AeroTravel", Acronym = "ATR" }
                 }
-            },
-            Payments = paid > 0
-                ? new List<PaymentEntity> { new() { Id = id * 10, SaleId = id, Amount = paid } }
-                : null
+            }
         };
 
         [Fact]
-        public async Task Handle_WithNoSales_ReturnsEmptyPage()
+        public async Task Handle_WithNoSales_ReturnsEmptyList()
         {
             _saleRepository
-                .GetPagedAsync(1, 20, false, Arg.Any<CancellationToken>())
-                .Returns((new List<SaleEntity>(), 0));
+                .GetPageAsync(false, 1, 25, null, Arg.Any<CancellationToken>(), Arg.Any<SaleListFilters>())
+                .Returns(new PagedResult<SaleListItem>([], 1, 25, 0));
 
             var result = await _handler.Handle(new GetSalesListQuery(), CancellationToken.None);
 
@@ -72,32 +80,30 @@ namespace agenciaViajes.Application.Tests.Features.Sale.GetSalesList
             result.Status.Should().Be(ResultConstants.SUCCESS_STATUS);
             result.Data.Should().NotBeNull();
             result.Data!.Items.Should().BeEmpty();
-            result.Data.Total.Should().Be(0);
-            await _saleRepository.Received(1).GetPagedAsync(1, 20, false, Arg.Any<CancellationToken>());
+            await _saleRepository.Received(1).GetPageAsync(false, 1, 25, null, Arg.Any<CancellationToken>(), Arg.Any<SaleListFilters>());
         }
 
         [Fact]
-        public async Task Handle_WithSales_ReturnsMappedPageWithTotalsFromIncludedPayments()
+        public async Task Handle_WithSales_ReturnsMappedResponsesWithIndividualTotals()
         {
             var sales = new List<SaleEntity>
             {
-                BuildSale(1, 5000m, "RES-001", paid: 1000m),
+                BuildSale(1, 5000m, "RES-001"),
                 BuildSale(2, 8000m, "RES-002")
             };
             _saleRepository
-                .GetPagedAsync(1, 20, false, Arg.Any<CancellationToken>())
-                .Returns((sales, 2));
+                .GetPageAsync(false, 1, 25, null, Arg.Any<CancellationToken>(), Arg.Any<SaleListFilters>())
+                .Returns(new PagedResult<SaleListItem>([
+                    new SaleListItem { Sale = sales[0], TotalPaid = 1000m, DisplayStatus = SaleDisplayStatus.Partial },
+                    new SaleListItem { Sale = sales[1], TotalPaid = 0m, DisplayStatus = SaleDisplayStatus.Pending }
+                ], 1, 25, 2));
 
             var result = await _handler.Handle(new GetSalesListQuery(), CancellationToken.None);
 
             result.IsSuccess.Should().BeTrue();
             result.Data.Should().NotBeNull();
             result.Data!.Items.Should().HaveCount(2);
-            result.Data.Total.Should().Be(2);
-            await _saleRepository.Received(1).GetPagedAsync(1, 20, false, Arg.Any<CancellationToken>());
-
-            // Sin N+1: los totales salen de los pagos incluidos, no de queries extra
-            await _saleRepository.DidNotReceiveWithAnyArgs().GetTotalPaidAsync(default);
+            await _saleRepository.Received(1).GetPageAsync(false, 1, 25, null, Arg.Any<CancellationToken>(), Arg.Any<SaleListFilters>());
 
             var first = result.Data.Items[0];
             first.Id.Should().Be(1);
@@ -111,6 +117,7 @@ namespace agenciaViajes.Application.Tests.Features.Sale.GetSalesList
             first.RequiredDeposit.Should().Be(1000m);
             first.TravelDate.Should().Be(new DateTime(2026, 9, 10, 12, 0, 0, DateTimeKind.Utc));
             first.Status.Should().Be("Pendiente");
+            first.DisplayStatus.Should().Be(SaleDisplayStatus.Partial);
             first.Active.Should().BeTrue();
             first.TotalPaid.Should().Be(1000m);
             first.RemainingBalance.Should().Be(4000m);
@@ -130,13 +137,54 @@ namespace agenciaViajes.Application.Tests.Features.Sale.GetSalesList
         public async Task Handle_WithIncludeInactive_PassesFlagToRepository()
         {
             _saleRepository
-                .GetPagedAsync(1, 20, true, Arg.Any<CancellationToken>())
-                .Returns((new List<SaleEntity>(), 0));
+                .GetPageAsync(true, 2, 50, "res", Arg.Any<CancellationToken>(), Arg.Any<SaleListFilters>())
+                .Returns(new PagedResult<SaleListItem>([], 2, 50, 0));
 
-            var result = await _handler.Handle(new GetSalesListQuery(true), CancellationToken.None);
+            var result = await _handler.Handle(new GetSalesListQuery(true, 2, 50, "res"), CancellationToken.None);
 
             result.IsSuccess.Should().BeTrue();
-            await _saleRepository.Received(1).GetPagedAsync(1, 20, true, Arg.Any<CancellationToken>());
+            await _saleRepository.Received(1).GetPageAsync(true, 2, 50, "res", Arg.Any<CancellationToken>(), Arg.Any<SaleListFilters>());
+        }
+
+        [Fact]
+        public async Task Handle_WithInvalidFilters_ReturnsFailureWithoutQuerying()
+        {
+            var result = await _handler.Handle(new GetSalesListQuery(
+                TravelDateFrom: new DateOnly(2026, 12, 31),
+                TravelDateTo: new DateOnly(2026, 12, 1)), CancellationToken.None);
+
+            result.IsSuccess.Should().BeFalse();
+            await _saleRepository.DidNotReceiveWithAnyArgs().GetPageAsync(default, default, default, default, default);
+        }
+
+        [Theory]
+        [InlineData(0, null)]
+        [InlineData(-1, null)]
+        [InlineData(null, "Desconocido")]
+        [InlineData(null, "")]
+        public async Task Handle_WithInvalidProviderOrStatus_RejectsRequest(int? providerId, string? status)
+        {
+            var result = await _handler.Handle(new GetSalesListQuery(ProviderId: providerId, Status: status), CancellationToken.None);
+
+            result.IsSuccess.Should().BeFalse();
+            await _saleRepository.DidNotReceiveWithAnyArgs().GetPageAsync(default, default, default, default, default);
+        }
+
+        [Fact]
+        public async Task Handle_WithCombinedFilters_ForwardsAllFilters()
+        {
+            var from = new DateOnly(2026, 12, 9);
+            var to = new DateOnly(2026, 12, 28);
+            var filters = new SaleListFilters(from, to, 7, SaleDisplayStatus.NearCancellation);
+            _saleRepository.GetPageAsync(false, 2, 10, "hotel", Arg.Any<CancellationToken>(), filters)
+                .Returns(new PagedResult<SaleListItem>([], 2, 10, 0));
+
+            var result = await _handler.Handle(
+                new GetSalesListQuery(false, 2, 10, "hotel", from, to, 7, SaleDisplayStatus.NearCancellation),
+                CancellationToken.None);
+
+            result.IsSuccess.Should().BeTrue();
+            await _saleRepository.Received(1).GetPageAsync(false, 2, 10, "hotel", Arg.Any<CancellationToken>(), filters);
         }
     }
 }

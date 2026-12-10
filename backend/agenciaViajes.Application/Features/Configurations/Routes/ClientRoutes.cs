@@ -4,6 +4,7 @@ using agenciaViajes.Application.Features.Client.DeleteClient;
 using agenciaViajes.Application.Features.Client.GetClientById;
 using agenciaViajes.Application.Features.Client.GetClientsList;
 using agenciaViajes.Application.Features.Client.UpdateClient;
+using agenciaViajes.Application.Domain.Shared;
 using MediatR;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -22,7 +23,11 @@ namespace agenciaViajes.Application.Features.Configurations.Routes
                 .WithTags(ROUTE_TAGS)
                 .RequireAuthorization();  // Requiere autenticación
 
-            clientGroup.MapGet("/", GetClientsList);
+            clientGroup.MapGet("/", GetClientsList)
+                .WithName("GetClients")
+                .WithSummary("Get a page of clients")
+                .WithDescription("Returns clients filtered by active status and search term, ordered by last name and name.")
+                .Produces(StatusCodes.Status200OK);
             clientGroup.MapGet("/{id:int}", GetClientById);
             clientGroup.MapPost("/", CreateClient);
             clientGroup.MapPut("/{id:int}", UpdateClient);
@@ -33,10 +38,13 @@ namespace agenciaViajes.Application.Features.Configurations.Routes
             ISender sender,
             bool includeInactive = false,
             int page = 1,
-            int pageSize = 20,
+            int pageSize = PaginationParameters.DefaultPageSize,
+            string? searchTerm = null,
             CancellationToken cancellationToken = default)
         {
-            var response = await sender.Send(new GetClientsListQuery(includeInactive, page, pageSize), cancellationToken);
+            var response = await sender.Send(
+                new GetClientsListQuery(includeInactive, page, pageSize, searchTerm),
+                cancellationToken);
             return response.IsSuccess ? Results.Ok(response) : Results.BadRequest(response);
         }
 

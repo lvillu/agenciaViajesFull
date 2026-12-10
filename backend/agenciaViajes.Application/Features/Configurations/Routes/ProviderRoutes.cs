@@ -4,6 +4,7 @@ using agenciaViajes.Application.Features.Provider.DeleteProvider;
 using agenciaViajes.Application.Features.Provider.GetProviderById;
 using agenciaViajes.Application.Features.Provider.GetProvidersList;
 using agenciaViajes.Application.Features.Provider.UpdateProvider;
+using agenciaViajes.Application.Domain.Shared;
 using MediatR;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -22,7 +23,11 @@ namespace agenciaViajes.Application.Features.Configurations.Routes
                 .WithTags(ROUTE_TAGS)
                 .RequireAuthorization();  // Requiere autenticación
 
-            providerGroup.MapGet("/", GetProvidersList);
+            providerGroup.MapGet("/", GetProvidersList)
+                .WithName("GetProviders")
+                .WithSummary("Get a page of providers")
+                .WithDescription("Returns providers filtered by active status and search term, ordered by name.")
+                .Produces(StatusCodes.Status200OK);
             providerGroup.MapGet("/{id:int}", GetProviderById);
             providerGroup.MapPost("/", CreateProvider);
             providerGroup.MapPut("/{id:int}", UpdateProvider);
@@ -33,10 +38,13 @@ namespace agenciaViajes.Application.Features.Configurations.Routes
             ISender sender,
             bool includeInactive = false,
             int page = 1,
-            int pageSize = 20,
+            int pageSize = PaginationParameters.DefaultPageSize,
+            string? searchTerm = null,
             CancellationToken cancellationToken = default)
         {
-            var response = await sender.Send(new GetProvidersListQuery(includeInactive, page, pageSize), cancellationToken);
+            var response = await sender.Send(
+                new GetProvidersListQuery(includeInactive, page, pageSize, searchTerm),
+                cancellationToken);
             return response.IsSuccess ? Results.Ok(response) : Results.BadRequest(response);
         }
 

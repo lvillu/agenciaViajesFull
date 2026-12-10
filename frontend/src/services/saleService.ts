@@ -4,9 +4,10 @@
  */
 
 import { apiClient } from './apiClient';
-import { ApiResponse, PagedResponse, PagedQuery, DEFAULT_PAGE_SIZE } from '@/types/api';
+import { ApiResponse, PageRequest, PagedResponse } from '@/types/api';
 import {
   Sale,
+  SaleListFilters,
   SaleWithTotals,
   CreateSaleRequest,
   UpdateSaleRequest,
@@ -16,17 +17,21 @@ import { SALE_ENDPOINTS, PAYMENT_ENDPOINTS } from '@/lib/constants';
 
 export const saleService = {
   /**
-   * Obtiene la página de ventas (backend paginado, Fase 3)
+   * Obtiene la lista de todas las ventas
    */
-  async getAll(
-    includeInactive: boolean = false,
-    query: PagedQuery = {}
-  ): Promise<PagedResponse<Sale>> {
-    const { page = 1, pageSize = DEFAULT_PAGE_SIZE } = query;
+  async getAll(request: PageRequest & SaleListFilters & { includeInactive?: boolean } = {}): Promise<PagedResponse<Sale>> {
+    const { travelDateFrom, travelDateTo, providerId, status, ...pagination } = request;
     const response = await apiClient.get<ApiResponse<PagedResponse<Sale>>>(
       SALE_ENDPOINTS.LIST,
       {
-        params: { includeInactive, page, pageSize },
+        params: {
+          ...pagination,
+          includeInactive: request.includeInactive ?? false,
+          ...(travelDateFrom !== undefined && { travelDateFrom }),
+          ...(travelDateTo !== undefined && { travelDateTo }),
+          ...(providerId !== undefined && { providerId }),
+          ...(status !== undefined && { status }),
+        },
       }
     );
 
@@ -61,14 +66,13 @@ export const saleService = {
   },
 
   /**
-   * Obtiene los pagos de una venta específica (paginado)
+   * Obtiene los pagos de una venta específica
    */
-  async getPayments(saleId: number, query: PagedQuery = {}): Promise<PagedResponse<Payment>> {
-    const { page = 1, pageSize = DEFAULT_PAGE_SIZE } = query;
-    const response = await apiClient.get<ApiResponse<PagedResponse<Payment>>>(
+  async getPayments(saleId: number): Promise<Payment[]> {
+    const response = await apiClient.get<ApiResponse<Payment[]>>(
       PAYMENT_ENDPOINTS.LIST,
       {
-        params: { saleId, page, pageSize },
+        params: { saleId },
       }
     );
 
@@ -188,12 +192,19 @@ export const saleService = {
    */
   calculateRequiredDeposit(
     totalAmount: number,
-    depositPercentage?: number
+    depositPercentage?: number,
+    exchangeRate?: number,
   ): number | undefined {
     if (!depositPercentage || depositPercentage <= 0) {
       return undefined;
     }
 
-    return (totalAmount * depositPercentage) / 100;
+    const totalInMXN = exchangeRate && exchangeRate > 0
+      ? totalAmount * exchangeRate
+      : totalAmount;
+    const depositInMXN = (totalInMXN * depositPercentage) / 100;
+    return exchangeRate && exchangeRate > 0
+      ? Math.round((depositInMXN / exchangeRate) * 100) / 100
+      : depositInMXN;
   },
 };

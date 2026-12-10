@@ -26,18 +26,17 @@ const buildProvider = (id: number) => ({
   active: true,
 });
 
-const buildPage = (ids: number[], total?: number) => ({
-  items: ids.map(buildProvider),
-  total: total ?? ids.length,
+const buildPage = (items: ReturnType<typeof buildProvider>[]) => ({
+  items,
   page: 1,
-  pageSize: 20,
-  totalPages: 1,
+  pageSize: 25,
+  totalCount: items.length,
 });
 
 describe('useProviders', () => {
   beforeEach(() => {
     Object.values(mocked).forEach((fn) => fn.mockReset());
-    mocked.getAll.mockResolvedValue(buildPage([1, 2]));
+    mocked.getAll.mockResolvedValue(buildPage([buildProvider(1), buildProvider(2)]));
   });
 
   it('carga proveedores al montar', async () => {
@@ -46,18 +45,22 @@ describe('useProviders', () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
 
     expect(result.current.providers).toHaveLength(2);
-    expect(result.current.total).toBe(2);
     expect(result.current.error).toBeNull();
-    expect(mocked.getAll).toHaveBeenCalledWith(false, { page: 1 });
+    expect(mocked.getAll).toHaveBeenCalledWith({
+      page: 1,
+      pageSize: 25,
+      searchTerm: '',
+      includeInactive: false,
+    });
   });
 
-  it('createProvider recarga y lo retorna', async () => {
+  it('createProvider agrega a la lista y lo retorna', async () => {
     const { result } = renderHook(() => useProviders());
     await waitFor(() => expect(result.current.loading).toBe(false));
 
     const nuevo = buildProvider(3);
     mocked.create.mockResolvedValue(nuevo);
-    mocked.getAll.mockResolvedValueOnce(buildPage([1, 2, 3], 3));
+    mocked.getAll.mockResolvedValue(buildPage([buildProvider(1), buildProvider(2), nuevo]));
 
     let creado: unknown;
     await act(async () => {
@@ -73,6 +76,7 @@ describe('useProviders', () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
 
     mocked.update.mockResolvedValue({ ...buildProvider(1), name: 'Actualizado' });
+    mocked.getAll.mockResolvedValue(buildPage([{ ...buildProvider(1), name: 'Actualizado' }, buildProvider(2)]));
 
     let actualizado: unknown;
     await act(async () => {
@@ -83,12 +87,12 @@ describe('useProviders', () => {
     expect(result.current.providers.find((p) => p.id === 1)?.name).toBe('Actualizado');
   });
 
-  it('deleteProvider recarga y retorna true', async () => {
+  it('deleteProvider elimina de la lista y retorna true', async () => {
     const { result } = renderHook(() => useProviders());
     await waitFor(() => expect(result.current.loading).toBe(false));
 
     mocked.delete.mockResolvedValue(undefined);
-    mocked.getAll.mockResolvedValueOnce(buildPage([1], 1));
+    mocked.getAll.mockResolvedValue(buildPage([buildProvider(1)]));
 
     let ok = false;
     await act(async () => {

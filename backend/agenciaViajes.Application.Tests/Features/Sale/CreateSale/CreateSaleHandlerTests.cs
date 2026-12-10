@@ -6,6 +6,7 @@ using agenciaViajes.Application.Domain.Shared;
 using agenciaViajes.Application.Features.Sale.Common.Requests;
 using ClientEntity = agenciaViajes.Application.Domain.Entities.Client;
 using PaymentEntity = agenciaViajes.Application.Domain.Entities.Payment;
+using PaymentTypeEnum = agenciaViajes.Application.Domain.Entities.PaymentType;
 using ProviderEntity = agenciaViajes.Application.Domain.Entities.Provider;
 using SaleEntity = agenciaViajes.Application.Domain.Entities.Sale;
 
@@ -107,8 +108,30 @@ namespace agenciaViajes.Application.Tests.Features.Sale.CreateSale
                 Arg.Is<PaymentEntity>(p =>
                     p.SaleId == 77 &&
                     p.Amount == 5000m &&
+                    p.PaymentType == PaymentTypeEnum.Anticipo &&
                     p.Notes == "Anticipo inicial registrado automáticamente al crear la venta" &&
                     p.PaymentDate != default),
+                Arg.Any<CancellationToken>());
+        }
+
+        [Fact]
+        public async Task Handle_WithDollarSale_RegistersInitialPaymentInUsdAndStoresMxnEquivalent()
+        {
+            var request = BuildValidRequest(requiredDeposit: 250m);
+            request.IsDollar = true;
+            request.ExchangeRate = 20m;
+            SetupSuccessfulCreation(request);
+
+            var result = await _handler.Handle(new CreateSaleCommand(request), CancellationToken.None);
+
+            result.IsSuccess.Should().BeTrue();
+            result.Data!.TotalPaid.Should().Be(250m);
+            result.Data.RemainingBalance.Should().Be(9750m);
+            await _paymentRepository.Received(1).CreateAsync(
+                Arg.Is<PaymentEntity>(p =>
+                    p.Amount == 250m &&
+                    p.ExchangeRate == 20m &&
+                    p.AmountMXN == 5000m),
                 Arg.Any<CancellationToken>());
         }
 

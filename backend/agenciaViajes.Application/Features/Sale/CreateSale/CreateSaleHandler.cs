@@ -11,18 +11,15 @@ namespace agenciaViajes.Application.Features.Sale.CreateSale
         private readonly ISaleRepository _saleRepository;
         private readonly IClientRepository _clientRepository;
         private readonly IPaymentRepository _paymentRepository;
-        private readonly IAccountService _accountService;
 
         public CreateSaleHandler(
             ISaleRepository saleRepository,
             IClientRepository clientRepository,
-            IPaymentRepository paymentRepository,
-            IAccountService accountService)
+            IPaymentRepository paymentRepository)
         {
             _saleRepository = saleRepository;
             _clientRepository = clientRepository;
             _paymentRepository = paymentRepository;
-            _accountService = accountService;
         }
 
         public async Task<Result<SaleResponse>> Handle(CreateSaleCommand request, CancellationToken cancellationToken)
@@ -34,7 +31,7 @@ namespace agenciaViajes.Application.Features.Sale.CreateSale
                 return Result<SaleResponse>.Failure("El cliente especificado no existe");
             }
 
-            // Crear entidad con account isolation - Convertir fechas a UTC
+            // Crear entidad - Convertir fechas a UTC
             var sale = new Domain.Entities.Sale
             {
                 ClientId = request.Request.ClientId,
@@ -48,8 +45,7 @@ namespace agenciaViajes.Application.Features.Sale.CreateSale
                 TravelDate = request.Request.TravelDate.ToUniversalTime(),
                 ReturnDate = request.Request.ReturnDate?.ToUniversalTime(),
                 Status = request.Request.Status ?? "Pendiente",
-                Active = true,
-                AccountId = _accountService.AccountId
+                Active = true
             };
 
             sale = await _saleRepository.CreateAsync(sale, cancellationToken);
@@ -72,10 +68,14 @@ namespace agenciaViajes.Application.Features.Sale.CreateSale
                 var initialPayment = new Domain.Entities.Payment
                 {
                     SaleId = sale.Id,
+                    PaymentType = PaymentType.Anticipo,
                     PaymentDate = DateTime.UtcNow,
                     Amount = request.Request.RequiredDeposit.Value,
-                    Notes = "Anticipo inicial registrado automáticamente al crear la venta",
-                    AccountId = _accountService.AccountId
+                    ExchangeRate = sale.IsDollar ? request.Request.ExchangeRate : null,
+                    AmountMXN = sale.IsDollar && request.Request.ExchangeRate.HasValue
+                        ? Math.Round(request.Request.RequiredDeposit.Value * request.Request.ExchangeRate.Value, 2)
+                        : null,
+                    Notes = "Anticipo inicial registrado automáticamente al crear la venta"
                 };
 
                 await _paymentRepository.CreateAsync(initialPayment, cancellationToken);

@@ -20,37 +20,40 @@ namespace agenciaViajes.Application.Infrastructure.Persistance
         // Tenant actual resuelto desde el JWT (claim accountId).
         private Guid AccountId => _accountService.AccountId;
 
-        public async Task<List<Provider>> GetAllAsync(bool includeInactive = false, CancellationToken cancellationToken = default)
+        public async Task<PagedResult<Provider>> GetPageAsync(
+            bool includeInactive,
+            int page,
+            int pageSize,
+            string? searchTerm,
+            CancellationToken cancellationToken = default)
         {
-            var query = _context.Providers.Where(p => p.AccountId == AccountId);
+            var pagination = PaginationParameters.Normalize(page, pageSize);
+            var query = _context.Providers
+                .AsNoTracking()
+                .Where(p => p.AccountId == AccountId);
 
             if (!includeInactive)
             {
                 query = query.Where(p => p.Active);
             }
 
-            return await query
-                .OrderBy(p => p.Name)
-                .ToListAsync(cancellationToken);
-        }
-
-        public async Task<(List<Provider> Items, int Total)> GetPagedAsync(int page, int pageSize, bool includeInactive = false, CancellationToken cancellationToken = default)
-        {
-            var query = _context.Providers.Where(p => p.AccountId == AccountId);
-
-            if (!includeInactive)
+            if (!string.IsNullOrWhiteSpace(searchTerm))
             {
-                query = query.Where(p => p.Active);
+                var pattern = $"%{searchTerm.Trim()}%";
+                query = query.Where(p =>
+                    EF.Functions.ILike(p.Name, pattern)
+                    || EF.Functions.ILike(p.Acronym, pattern));
             }
 
-            var total = await query.CountAsync(cancellationToken);
+            var totalCount = await query.CountAsync(cancellationToken);
             var items = await query
                 .OrderBy(p => p.Name)
-                .Skip((page - 1) * pageSize)
-                .Take(pageSize)
+                .ThenBy(p => p.Id)
+                .Skip(pagination.Offset)
+                .Take(pagination.PageSize)
                 .ToListAsync(cancellationToken);
 
-            return (items, total);
+            return new PagedResult<Provider>(items, pagination.Page, pagination.PageSize, totalCount);
         }
 
         public async Task<Provider?> GetByIdAsync(int id, CancellationToken cancellationToken = default)

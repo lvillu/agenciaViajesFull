@@ -4,23 +4,19 @@
  */
 
 import { apiClient } from './apiClient';
-import { ApiResponse, PagedResponse, PagedQuery, DEFAULT_PAGE_SIZE } from '@/types/api';
+import { ApiResponse, PageRequest, PagedResponse } from '@/types/api';
 import { Provider, CreateProviderRequest, UpdateProviderRequest } from '@/types/provider';
 import { PROVIDER_ENDPOINTS } from '@/lib/constants';
 
 export const providerService = {
   /**
-   * Obtiene la página de proveedores (backend paginado, Fase 3)
+   * Obtiene la lista de todos los proveedores
    */
-  async getAll(
-    includeInactive: boolean = false,
-    query: PagedQuery = {}
-  ): Promise<PagedResponse<Provider>> {
-    const { page = 1, pageSize = DEFAULT_PAGE_SIZE } = query;
+  async getAll(request: PageRequest & { includeInactive?: boolean } = {}): Promise<PagedResponse<Provider>> {
     const response = await apiClient.get<ApiResponse<PagedResponse<Provider>>>(
       PROVIDER_ENDPOINTS.LIST,
       {
-        params: { includeInactive, page, pageSize },
+        params: { ...request, includeInactive: request.includeInactive ?? false },
       }
     );
 

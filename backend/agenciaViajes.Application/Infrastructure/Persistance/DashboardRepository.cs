@@ -54,54 +54,126 @@ namespace agenciaViajes.Application.Infrastructure.Persistance
         /// <summary>
         /// Reservas cuya fecha límite de pago final vence en el mes en curso y que no han sido liquidadas.
         /// </summary>
-        public async Task<List<Sale>> GetPendingSettlementSalesCurrentMonthAsync(CancellationToken cancellationToken = default)
+        public async Task<int> GetPendingSettlementSalesCurrentMonthCountAsync(CancellationToken cancellationToken = default)
         {
             var today = DateTime.UtcNow;
+            var monthStart = new DateTime(today.Year, today.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+            var nextMonth = monthStart.AddMonths(1);
 
-            var sales = await _context.Sales
+            return await GetPendingSettlementSalesCurrentMonthQuery(monthStart, nextMonth, null)
+                .CountAsync(cancellationToken);
+        }
+
+        public async Task<PagedResult<Sale>> GetPendingSettlementSalesCurrentMonthAsync(
+            int page,
+            int pageSize,
+            string? searchTerm,
+            CancellationToken cancellationToken = default)
+        {
+            var pagination = PaginationParameters.Normalize(page, pageSize);
+            var today = DateTime.UtcNow;
+            var monthStart = new DateTime(today.Year, today.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+            var nextMonth = monthStart.AddMonths(1);
+            var query = GetPendingSettlementSalesCurrentMonthQuery(monthStart, nextMonth, searchTerm);
+            var totalCount = await query.CountAsync(cancellationToken);
+            var items = await query
                 .Include(s => s.Client)
                 .Include(s => s.SaleProviders)
                     .ThenInclude(sp => sp.Provider)
                 .Include(s => s.Payments)
-                .Where(s => s.Active
-                    && s.AccountId == AccountId
-                    && s.FinalPaymentDueDate.HasValue
-                    && s.FinalPaymentDueDate.Value.Year == today.Year
-                    && s.FinalPaymentDueDate.Value.Month == today.Month)
                 .OrderBy(s => s.FinalPaymentDueDate)
+                .ThenBy(s => s.Id)
+                .Skip(pagination.Offset)
+                .Take(pagination.PageSize)
                 .ToListAsync(cancellationToken);
 
-            // Filtrar las que aún no están liquidadas
-            return sales
-                .Where(s => s.Payments == null || s.Payments.Sum(p => p.Amount) < s.TotalAmount)
-                .ToList();
+            return new PagedResult<Sale>(items, pagination.Page, pagination.PageSize, totalCount);
         }
 
         /// <summary>
         /// Reservas cuya fecha límite de pago vence dentro de los próximos N días y que no han sido liquidadas.
         /// </summary>
-        public async Task<List<Sale>> GetNearCancellationSalesAsync(int daysBeforeCancellation = 5, CancellationToken cancellationToken = default)
+        public async Task<int> GetNearCancellationSalesCountAsync(
+            int daysBeforeCancellation = 5,
+            CancellationToken cancellationToken = default)
         {
             var today = DateTime.SpecifyKind(DateTime.UtcNow.Date, DateTimeKind.Utc);
-            var limitDate = DateTime.SpecifyKind(today.AddDays(daysBeforeCancellation), DateTimeKind.Utc);
+            var exclusiveLimitDate = today.AddDays(daysBeforeCancellation + 1);
 
-            var sales = await _context.Sales
+            return await GetNearCancellationSalesQuery(today, exclusiveLimitDate, null)
+                .CountAsync(cancellationToken);
+        }
+
+        public async Task<PagedResult<Sale>> GetNearCancellationSalesAsync(
+            int daysBeforeCancellation,
+            int page,
+            int pageSize,
+            string? searchTerm,
+            CancellationToken cancellationToken = default)
+        {
+            var pagination = PaginationParameters.Normalize(page, pageSize);
+            var today = DateTime.SpecifyKind(DateTime.UtcNow.Date, DateTimeKind.Utc);
+            var exclusiveLimitDate = today.AddDays(daysBeforeCancellation + 1);
+            var query = GetNearCancellationSalesQuery(today, exclusiveLimitDate, searchTerm);
+            var totalCount = await query.CountAsync(cancellationToken);
+            var items = await query
                 .Include(s => s.Client)
                 .Include(s => s.SaleProviders)
                     .ThenInclude(sp => sp.Provider)
                 .Include(s => s.Payments)
+                .OrderBy(s => s.FinalPaymentDueDate)
+                .ThenBy(s => s.Id)
+                .Skip(pagination.Offset)
+                .Take(pagination.PageSize)
+                .ToListAsync(cancellationToken);
+
+            return new PagedResult<Sale>(items, pagination.Page, pagination.PageSize, totalCount);
+        }
+
+        private IQueryable<Sale> GetPendingSettlementSalesCurrentMonthQuery(
+            DateTime monthStart,
+            DateTime nextMonth,
+            string? searchTerm) =>
+            ApplySearch(
+                GetUnsettledSalesQuery()
+                    .Where(s => s.FinalPaymentDueDate >= monthStart && s.FinalPaymentDueDate < nextMonth),
+                searchTerm);
+
+        private IQueryable<Sale> GetNearCancellationSalesQuery(
+            DateTime startDate,
+            DateTime exclusiveLimitDate,
+            string? searchTerm) =>
+            ApplySearch(
+                GetUnsettledSalesQuery()
+                    .Where(s => s.FinalPaymentDueDate >= startDate && s.FinalPaymentDueDate < exclusiveLimitDate),
+                searchTerm);
+
+        private IQueryable<Sale> GetUnsettledSalesQuery() =>
+            _context.Sales
+                .AsNoTracking()
                 .Where(s => s.Active
                     && s.AccountId == AccountId
                     && s.FinalPaymentDueDate.HasValue
-                    && s.FinalPaymentDueDate.Value.Date >= today
-                    && s.FinalPaymentDueDate.Value.Date <= limitDate)
-                .OrderBy(s => s.FinalPaymentDueDate)
-                .ToListAsync(cancellationToken);
+                    && (!s.Payments!.Any()
+                        || s.Payments!.Sum(p => p.Amount) < s.TotalAmount));
 
-            // Omitir las que ya están liquidadas
-            return sales
-                .Where(s => s.Payments == null || s.Payments.Sum(p => p.Amount) < s.TotalAmount)
-                .ToList();
+        private static IQueryable<Sale> ApplySearch(IQueryable<Sale> query, string? searchTerm)
+        {
+            if (string.IsNullOrWhiteSpace(searchTerm))
+            {
+                return query;
+            }
+
+            var pattern = $"%{searchTerm.Trim()}%";
+            return query.Where(s =>
+                s.Description != null && EF.Functions.ILike(s.Description, pattern)
+                || s.ReservationNumber != null && EF.Functions.ILike(s.ReservationNumber, pattern)
+                || s.Client != null && (
+                    EF.Functions.ILike(s.Client.Name, pattern)
+                    || EF.Functions.ILike(s.Client.LastName, pattern))
+                || s.SaleProviders.Any(sp =>
+                    sp.ReservationNumber != null && EF.Functions.ILike(sp.ReservationNumber, pattern)
+                    || sp.Provider != null && EF.Functions.ILike(sp.Provider.Name, pattern)));
         }
 
         /// <summary>

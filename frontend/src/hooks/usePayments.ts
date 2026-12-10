@@ -1,83 +1,75 @@
 /**
  * usePayments Hook
- * Manejo de estado y operaciones para pagos de ventas (listado paginado, Fase 3)
+ * Manejo de estado y operaciones para pagos de ventas
  */
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { paymentService } from '@/services/paymentService';
 import { Payment } from '@/types/payment';
+import { DEFAULT_PAGE_SIZE, PagedResponse } from '@/types/api';
 
-export const usePayments = (saleId: number | null) => {
-  const [payments, setPayments] = useState<Payment[]>([]);
-  const [page, setPageState] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [total, setTotal] = useState(0);
+const emptyPage = (page: number, pageSize: number): PagedResponse<Payment> => ({
+  items: [],
+  page,
+  pageSize,
+  totalCount: 0,
+});
+
+export const usePayments = (
+  saleId: number | null,
+  page = 1,
+  pageSize = DEFAULT_PAGE_SIZE,
+  searchTerm = '',
+) => {
+  const [result, setResult] = useState<PagedResponse<Payment>>(() => emptyPage(page, pageSize));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchPayments = async () => {
+  const fetchPayments = useCallback(async () => {
     if (!saleId) {
-      setPayments([]);
-      setTotal(0);
-      setTotalPages(1);
+      setResult(emptyPage(page, pageSize));
       return;
     }
 
     setLoading(true);
     setError(null);
     try {
-      const data = await paymentService.getBySale(saleId, { page });
-      setPayments(data.items);
-      setTotal(data.total);
-      setTotalPages(data.totalPages);
-      if (data.items.length === 0 && data.page > 1) {
-        setPageState(data.page - 1);
-      }
-    } catch (err: any) {
-      setError(err.message || 'Error al cargar pagos');
+      setResult(await paymentService.getBySale(saleId, { page, pageSize, searchTerm }));
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Error al cargar pagos');
     } finally {
       setLoading(false);
     }
-  };
-
-  const setPage = (p: number) => {
-    setPageState(Math.max(1, p));
-  };
+  }, [page, pageSize, saleId, searchTerm]);
 
   const deletePayment = async (id: number): Promise<boolean> => {
     try {
       await paymentService.delete(id);
       await fetchPayments();
       return true;
-    } catch (err: any) {
-      setError(err.message || 'Error al eliminar pago');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Error al eliminar pago');
       return false;
     }
-  };
-
-  const getTotalPaid = (): number => {
-    return payments.reduce((sum, payment) => sum + payment.amount, 0);
   };
 
   useEffect(() => {
     // Carga inicial al montar con la funcion de refresh compartida (convencion del
     // proyecto); el setLoading sincrono es intencional y no se ejecuta durante el render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchPayments();
-  }, [page, saleId]);
+  }, [fetchPayments]);
 
   return {
-    payments,
-    page,
-    setPage,
-    totalPages,
-    total,
+    payments: result.items,
+    totalCount: result.totalCount,
+    page: result.page,
+    pageSize: result.pageSize,
     loading,
     error,
     fetchPayments,
     deletePayment,
-    getTotalPaid,
   };
 };

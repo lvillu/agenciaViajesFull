@@ -20,19 +20,29 @@ import { Sale } from '@/types/sale';
 import { AgencyInfo } from '@/types/agencyInfo';
 import { agencyInfoService } from '@/services/agencyInfoService';
 import { formatCurrency } from '@/lib/formatCurrency';
+import { getPaymentReceiptTypeLabel } from '@/lib/paymentOrder';
 
 interface PaymentReceiptModalProps {
   open: boolean;
   onClose: () => void;
   payment: Payment;
   sale: Sale;
+  /**
+   * Indica si este pago es el primero de la reserva.
+   * Solo el primer pago se etiqueta como ANTICIPO; los siguientes como PAGO.
+   * Si no se envía, se infiere del tipo de pago del backend (1 = Anticipo).
+   */
+  isFirstPayment?: boolean;
 }
 
-const PAYMENT_TYPE_LABEL: Record<number, string> = {
-  1: 'ANTICIPO',
-  2: 'ABONADO',
-  3: 'LIQUIDACIÓN',
-};
+const PAYMENT_TYPE_ANTICIPO = 1;
+
+const IMPORTANT_NOTES = [
+  'Pagos no reembolsables.',
+  'Cualquier cambio o modificación puede generar cargos por servicios o ajustes de tarifa.',
+  'Es responsabilidad del pasajero contar con un pasaporte vigente por un mínimo de 3 meses a la fecha de su viaje.',
+  'Los servicios de transporte, hospedaje y demás productos son proporcionados por terceros independientes. La agencia actúa únicamente como intermediaria y no asume responsabilidad por cambios operativos, quiebras, cancelaciones o incumplimientos de esos proveedores. En caso de incidencias, la gestión de reembolsos, cambios o compensaciones dependerá de las políticas del proveedor.',
+];
 
 const formatDate = (dateString: string) => {
   if (!dateString) return '—';
@@ -59,6 +69,7 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
   onClose,
   payment,
   sale,
+  isFirstPayment,
 }) => {
   const receiptRef = useRef<HTMLDivElement>(null);
   const [agencyInfo, setAgencyInfo] = useState<AgencyInfo | null>(null);
@@ -99,7 +110,9 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
   const currency = isDollar ? 'USD' : 'MXN';
   const totalPaid = sale.totalPaid ?? 0;
   const balance = sale.remainingBalance ?? sale.totalAmount - totalPaid;
-  const paymentTypeLabel = PAYMENT_TYPE_LABEL[payment.paymentType] ?? 'RECIBO PAGO';
+  // Solo el primer pago de la reserva es "ANTICIPO"; el resto son "PAGO".
+  const isFirst = isFirstPayment ?? payment.paymentType === PAYMENT_TYPE_ANTICIPO;
+  const paymentTypeLabel = getPaymentReceiptTypeLabel(isFirst);
 
   return (
     <Dialog
@@ -378,7 +391,7 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
                 </Typography>
               </Box>
 
-              {/* Pagado */}
+              {/* Pagado — monto del recibo actual, no la sumatoria de la reserva */}
               <Box sx={{ p: 2, borderRight: '1px solid #D8DAEA', bgcolor: 'rgba(91,169,179,0.06)' }}>
                 <Typography
                   sx={{
@@ -391,13 +404,18 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
                     display: 'block',
                   }}
                 >
-                  ANTICIPO PAGADO
+                  MONTO PAGADO
                 </Typography>
                 <Typography
                   sx={{ fontSize: '1.3rem', fontWeight: 600, color: '#3D7A82', lineHeight: '2rem', letterSpacing: '0.01em' }}
                 >
-                  {formatCurrency(totalPaid, currency)}
+                  {formatCurrency(payment.amount, currency)}
                 </Typography>
+                {isDollar && payment.amountMXN !== undefined && payment.amountMXN !== null && (
+                  <Typography sx={{ fontSize: '0.8rem', color: '#3D7A82', mt: 0.25 }}>
+                    Equivalente: {formatCurrency(payment.amountMXN, false)}
+                  </Typography>
+                )}
               </Box>
 
               {/* Saldo Pendiente */}
@@ -426,6 +444,47 @@ export const PaymentReceiptModal: React.FC<PaymentReceiptModalProps> = ({
                 >
                   {formatCurrency(Math.max(0, balance), currency)}
                 </Typography>
+              </Box>
+            </Box>
+
+            {/* Important notes */}
+            <Box
+              sx={{
+                px: 3,
+                py: 1.5,
+                borderTop: '1px solid #D8DAEA',
+                bgcolor: '#fafafa',
+                breakInside: 'avoid',
+                pageBreakInside: 'avoid',
+              }}
+            >
+              <Typography
+                sx={{
+                  fontSize: '0.7rem',
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.08em',
+                  color: '#525252',
+                  mb: 0.75,
+                }}
+              >
+                Notas Importantes
+              </Typography>
+              <Box component="ul" sx={{ m: 0, pl: 2, color: '#475569' }}>
+                {IMPORTANT_NOTES.map((note) => (
+                  <Box
+                    component="li"
+                    key={note}
+                    sx={{
+                      fontSize: '0.68rem',
+                      lineHeight: 1.45,
+                      mb: 0.4,
+                      '&:last-child': { mb: 0 },
+                    }}
+                  >
+                    {note}
+                  </Box>
+                ))}
               </Box>
             </Box>
 

@@ -7,6 +7,7 @@ namespace agenciaViajes.Application.Features.Payment.Common.Responses
         public int FolioNumber { get; set; }
         public int PaymentType { get; set; }
         public string? PaymentTypeName { get; set; }
+        public bool? IsFirstPayment { get; set; }
         public string? SaleReservationNumber { get; set; }
         public string? ClientName { get; set; }
         public DateTime PaymentDate { get; set; }

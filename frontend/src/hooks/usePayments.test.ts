@@ -16,23 +16,22 @@ const mocked = paymentService as unknown as Record<string, ReturnType<typeof vi.
 const buildPayment = (id: number, amount: number) => ({
   id,
   saleId: 10,
-  folioNumber: `F-${id}`,
+  folioNumber: id,
   amount,
   active: true,
 });
 
-const buildPage = (entries: Array<{ id: number; amount: number }>, total?: number) => ({
-  items: entries.map((e) => buildPayment(e.id, e.amount)),
-  total: total ?? entries.length,
+const buildPage = (items: ReturnType<typeof buildPayment>[]) => ({
+  items,
   page: 1,
-  pageSize: 20,
-  totalPages: 1,
+  pageSize: 25,
+  totalCount: items.length,
 });
 
 describe('usePayments', () => {
   beforeEach(() => {
     Object.values(mocked).forEach((fn) => fn.mockReset());
-    mocked.getBySale.mockResolvedValue(buildPage([{ id: 1, amount: 1000 }, { id: 2, amount: 2500 }]));
+    mocked.getBySale.mockResolvedValue(buildPage([buildPayment(1, 1000), buildPayment(2, 2500)]));
   });
 
   it('carga los pagos de la venta al montar', async () => {
@@ -41,8 +40,7 @@ describe('usePayments', () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
 
     expect(result.current.payments).toHaveLength(2);
-    expect(result.current.total).toBe(2);
-    expect(mocked.getBySale).toHaveBeenCalledWith(10, { page: 1 });
+    expect(mocked.getBySale).toHaveBeenCalledWith(10, { page: 1, pageSize: 25, searchTerm: '' });
   });
 
   it('no llama al servicio cuando saleId es null', async () => {
@@ -56,19 +54,19 @@ describe('usePayments', () => {
     expect(result.current.payments).toHaveLength(0);
   });
 
-  it('getTotalPaid suma los montos', async () => {
+  it('expone el conteo de la respuesta paginada', async () => {
     const { result } = renderHook(() => usePayments(10));
     await waitFor(() => expect(result.current.loading).toBe(false));
 
-    expect(result.current.getTotalPaid()).toBe(3500);
+    expect(result.current.totalCount).toBe(2);
   });
 
-  it('deletePayment recarga y retorna true', async () => {
+  it('deletePayment elimina de la lista y retorna true', async () => {
     const { result } = renderHook(() => usePayments(10));
     await waitFor(() => expect(result.current.loading).toBe(false));
 
     mocked.delete.mockResolvedValue(undefined);
-    mocked.getBySale.mockResolvedValueOnce(buildPage([{ id: 2, amount: 2500 }], 1));
+    mocked.getBySale.mockResolvedValue(buildPage([buildPayment(2, 2500)]));
 
     let ok = false;
     await act(async () => {
@@ -77,7 +75,6 @@ describe('usePayments', () => {
 
     expect(ok).toBe(true);
     expect(result.current.payments).toHaveLength(1);
-    expect(result.current.getTotalPaid()).toBe(2500);
   });
 
   it('deletePayment con error retorna false y expone el mensaje', async () => {
