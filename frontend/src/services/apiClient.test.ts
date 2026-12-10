@@ -133,3 +133,42 @@ describe('apiClient - interceptor de refresh', () => {
     expect(adapter).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('apiClient - cuerpos de petición', () => {
+  const originalAdapter = apiClient.defaults.adapter;
+
+  afterEach(() => {
+    apiClient.defaults.adapter = originalAdapter;
+  });
+
+  // Regresión: con un Content-Type JSON por defecto, axios convertía los
+  // FormData a JSON ({"file":{}}) y el backend respondía 500 al subir el avatar.
+  it('envía FormData como multipart, sin serializarlo a JSON', async () => {
+    const adapter = vi
+      .fn<Adapter>()
+      .mockImplementation((config) => Promise.resolve(build200(config)));
+    apiClient.defaults.adapter = adapter;
+
+    const formData = new FormData();
+    formData.append('file', new File(['x'], 'foto.png', { type: 'image/png' }));
+
+    await apiClient.post('/User/avatar', formData);
+
+    const sent = adapter.mock.calls[0][0];
+    expect(sent.data).toBeInstanceOf(FormData);
+    expect(sent.headers.getContentType()).not.toContain('application/json');
+  });
+
+  it('sigue enviando JSON cuando el body es un objeto', async () => {
+    const adapter = vi
+      .fn<Adapter>()
+      .mockImplementation((config) => Promise.resolve(build200(config)));
+    apiClient.defaults.adapter = adapter;
+
+    await apiClient.post('/login', { username: 'jperez' });
+
+    const sent = adapter.mock.calls[0][0];
+    expect(sent.data).toBe('{"username":"jperez"}');
+    expect(sent.headers.getContentType()).toContain('application/json');
+  });
+});

@@ -21,9 +21,9 @@ export const apiClient: AxiosInstance = axios.create({
   baseURL: API_BASE_URL,
   timeout: 10000,
   withCredentials: true,
-  headers: {
-    'Content-Type': 'application/json',
-  },
+  // Sin Content-Type por defecto a propósito: axios ya pone
+  // "application/json" cuando el body es un objeto, y un default JSON aquí
+  // haría que axios convierta los FormData (subida de avatar) a JSON.
 });
 
 // Interceptor para agregar token

@@ -11,6 +11,7 @@ import { SubAccount, CreateSubAccountRequest, UpdateSubAccountRequest } from '@/
 const USER_ENDPOINTS = {
   ME: '/User/me',
   UPDATE: '/users',
+  AVATAR: '/User/avatar',
   SUBACCOUNTS: '/User/subaccounts',
   FOLIO_START: '/User/folio-start',
 };
@@ -27,6 +28,42 @@ export const userService = {
     }
 
     return response.data.data;
+  },
+
+  /**
+   * Sube/actualiza el avatar del usuario autenticado.
+   * Envía el archivo como multipart/form-data y devuelve la URL relativa
+   * versionada que hay que refrescar en el store.
+   */
+  async uploadAvatar(file: File): Promise<string> {
+    const formData = new FormData();
+    formData.append('file', file);
+
+    // Sin Content-Type explícito: axios detecta el FormData y el navegador
+    // añade "multipart/form-data; boundary=...". (No debe haber un default
+    // application/json en el apiClient o axios serializaría el FormData.)
+    const response = await apiClient.post<ApiResponse<string>>(
+      USER_ENDPOINTS.AVATAR,
+      formData
+    );
+
+    if (!response.data.isSuccess) {
+      throw new Error(response.data.message || 'Error al subir la imagen');
+    }
+
+    return response.data.data;
+  },
+
+  /**
+   * Descarga el avatar autenticado como blob. Se usa en lugar de un <img src>
+   * directo porque el endpoint exige el token del usuario.
+   */
+  async getAvatarBlob(relativeUrl: string): Promise<Blob> {
+    const response = await apiClient.get<Blob>(relativeUrl, {
+      responseType: 'blob',
+    });
+
+    return response.data;
   },
 
   /**

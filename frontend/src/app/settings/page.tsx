@@ -12,7 +12,6 @@ import {
   Paper,
   Typography,
   Grid,
-  Avatar,
   CircularProgress,
   Alert,
   Divider,
@@ -22,10 +21,12 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useAuth } from '@/hooks/useAuth';
 import { useAgencyInfo } from '@/hooks/useAgencyInfo';
+import { useAuthStore } from '@/store/authStore';
 import { Header } from '@/components/shared/Header';
 import { Footer } from '@/components/shared/Footer';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
+import AvatarUpload from '@/components/features/settings/AvatarUpload';
 import { UpdateAgencyInfoRequest } from '@/types/agencyInfo';
 
 const AgencyInfoSchema = z.object({
@@ -60,6 +61,9 @@ export default function SettingsPage() {
   const [agencySaveSuccess, setAgencySaveSuccess] = useState(false);
   const [agencySaveError, setAgencySaveError] = useState<string | null>(null);
   const [savingAgency, setSavingAgency] = useState(false);
+  const [avatarSuccess, setAvatarSuccess] = useState(false);
+
+  const setUser = useAuthStore((state) => state.setUser);
 
   const {
     register: registerAgency,
@@ -180,21 +184,25 @@ export default function SettingsPage() {
 
           {user && (
             <Grid container spacing={3}>
-              {/* Avatar y Información Principal */}
-              <Grid size={{ xs: 12, sm: "auto" }}>
-                <Avatar
-                  src={user.userIconUrl || undefined}
-                  alt={user.fullName}
-                  sx={{
-                    width: 120,
-                    height: 120,
-                    bgcolor: user.userIconUrl ? 'transparent' : 'primary.light',
-                    color: 'primary.main',
-                    fontSize: '3rem',
-                  }}
-                >
-                  {!user.userIconUrl && user.fullName.charAt(0).toUpperCase()}
-                </Avatar>
+              {/* Avatar y subida de foto */}
+              <Grid size={{ xs: 12, sm: 'auto' }}>
+                <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
+                  <AvatarUpload
+                    userName={user.fullName}
+                    onUploadSuccess={(url) => {
+                      // Actualiza el store: Header y este avatar se refrescan al
+                      // instante (la URL viene versionada desde el backend).
+                      setUser({ ...user, userIconUrl: url });
+                      setAvatarSuccess(true);
+                      setTimeout(() => setAvatarSuccess(false), 3000);
+                    }}
+                  />
+                  {avatarSuccess && (
+                    <Alert severity="success" sx={{ py: 0.5, px: 1.5 }}>
+                      Foto de perfil actualizada correctamente.
+                    </Alert>
+                  )}
+                </Box>
               </Grid>
 
               {/* Detalles del Usuario */}
